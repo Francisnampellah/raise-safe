@@ -58,3 +58,13 @@ export type Child = Prisma.ChildModel
  * 
  */
 export type ActivityFeedback = Prisma.ActivityFeedbackModel
+/**
+ * Model Conversation
+ * 
+ */
+export type Conversation = Prisma.ConversationModel
+/**
+ * Model ConversationMessage
+ * 
+ */
+export type ConversationMessage = Prisma.ConversationMessageModel

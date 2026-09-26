@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, getActivityFeedback, getChildren, getDailyGuidance, logIn, logOut, signUp, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type DailyGuidance } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logIn, logOut, sendConversationMessage, signUp, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -22,6 +22,11 @@ export default function App() {
   const [feedbackError, setFeedbackError] = useState('');
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [messageDraft, setMessageDraft] = useState('');
+  const [conversationLoading, setConversationLoading] = useState(false);
+  const [conversationSending, setConversationSending] = useState(false);
+  const [conversationError, setConversationError] = useState('');
   const [restoringSession, setRestoringSession] = useState(true);
   const [isLogin, setIsLogin] = useState(false);
   const [childName, setChildName] = useState('');
@@ -43,6 +48,19 @@ export default function App() {
     }
   };
 
+  const loadConversation = async (childId: string, token: string) => {
+    setConversationLoading(true);
+    setConversationError('');
+    try {
+      const conversation = await getConversation(token, childId);
+      setMessages(conversation.messages);
+    } catch (error) {
+      setConversationError(error instanceof Error ? error.message : 'Could not load conversation');
+    } finally {
+      setConversationLoading(false);
+    }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
@@ -50,7 +68,10 @@ export default function App() {
       const savedChildren = await getChildren(savedSession.session.token);
       setChildren(savedChildren);
       setSelectedChildId(savedChildren[0]?.id ?? null);
-      if (savedChildren[0]) void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
+      if (savedChildren[0]) {
+        void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
+        void loadConversation(savedChildren[0].id, savedSession.session.token);
+      }
     } catch {
       await clearSession();
       setSessionToken(null);
@@ -126,6 +147,9 @@ export default function App() {
       setActivityFeedback([]);
       setFeedbackNote('');
       setFeedbackError('');
+      setMessages([]);
+      setMessageDraft('');
+      setConversationError('');
       setChildName('');
       setChildAge('');
       setChildInterests('');
@@ -159,6 +183,9 @@ export default function App() {
     setActivityFeedback([]);
     setFeedbackNote('');
     setFeedbackError('');
+    setMessages([]);
+    setMessageDraft('');
+    setConversationError('');
     setAuthMessage('You have been signed out.');
   };
 
@@ -169,7 +196,11 @@ export default function App() {
     setActivityFeedback([]);
     setFeedbackNote('');
     setFeedbackError('');
+    setMessages([]);
+    setMessageDraft('');
+    setConversationError('');
     if (sessionToken) void loadActivityFeedback(child.id, sessionToken);
+    if (sessionToken) void loadConversation(child.id, sessionToken);
   };
 
   const handleLoadGuidance = async () => {
@@ -199,6 +230,36 @@ export default function App() {
     } finally {
       setFeedbackSubmitting(false);
     }
+  };
+
+  const handleSendMessage = async (quickReply?: string) => {
+    if (!sessionToken || !activeChild) return;
+    const message = (quickReply ?? messageDraft).trim();
+    if (!message) {
+      setConversationError('Write a short question or choose a quick reply.');
+      return;
+    }
+    if (message.length > 1000) {
+      setConversationError('Keep your message to 1,000 characters or fewer.');
+      return;
+    }
+
+    setConversationSending(true);
+    setConversationError('');
+    try {
+      const newMessages = await sendConversationMessage(sessionToken, activeChild.id, message);
+      setMessages((current) => [...current, ...newMessages]);
+      setMessageDraft('');
+    } catch (error) {
+      setConversationError(error instanceof Error ? error.message : 'Could not send your message');
+    } finally {
+      setConversationSending(false);
+    }
+  };
+
+  const handleFeedbackQuickReply = async (status: ActivityFeedbackStatus, message: string) => {
+    await handleActivityFeedback(status);
+    await handleSendMessage(message);
   };
 
   return (
@@ -258,6 +319,41 @@ export default function App() {
                 ) : null}
               </View>
             ) : <Text style={styles.sectionTitle}>Start your first raising plan</Text>}
+            {activeChild ? (
+              <View style={styles.chatCard}>
+                <Text style={styles.childListTitle}>Chat with Raise Safe about {activeChild.name}</Text>
+                <Text style={styles.planStatus}>Ask for a small next step. Suggestions use only the saved profile, daily guidance, and your latest activity feedback.</Text>
+                {conversationLoading ? <Text style={styles.planStatus}>Loading your private conversation…</Text> : null}
+                {conversationError ? <Text style={styles.errorText}>{conversationError}</Text> : null}
+                {!conversationLoading && messages.length === 0 ? <Text style={styles.planStatus}>No messages yet. Start with what feels most present today.</Text> : null}
+                <View style={styles.messageList}>
+                  {messages.map((message) => (
+                    <View key={message.id} style={message.role === 'parent' ? styles.parentMessage : styles.coachMessage}>
+                      <Text style={message.role === 'parent' ? styles.parentMessageLabel : styles.coachMessageLabel}>{message.role === 'parent' ? 'YOU' : 'RAISE SAFE'}</Text>
+                      <Text style={message.role === 'parent' ? styles.parentMessageText : styles.coachMessageText}>{message.content}</Text>
+                      {message.role === 'coach' && message.source && message.why ? (
+                        <View style={styles.messageContext}>
+                          <Text style={styles.messageContextLabel}>WHY THIS WAS SUGGESTED</Text>
+                          <Text style={styles.messageContextText}>{message.why}</Text>
+                          <Text style={styles.messageContextLabel}>SOURCE</Text>
+                          <Text style={styles.messageContextText}>{message.source}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.quickReplyRow}>
+                  <Pressable accessibilityRole="button" disabled={conversationSending || feedbackSubmitting} onPress={() => handleFeedbackQuickReply('completed', 'We completed today’s activity. What could we try next?')} style={styles.quickReply}><Text style={styles.quickReplyText}>We completed it</Text></Pressable>
+                  <Pressable accessibilityRole="button" disabled={conversationSending || feedbackSubmitting} onPress={() => handleFeedbackQuickReply('not_a_fit', 'Today’s activity did not fit. Can you suggest a smaller option?')} style={styles.quickReply}><Text style={styles.quickReplyText}>Not a fit today</Text></Pressable>
+                  <Pressable accessibilityRole="button" disabled={conversationSending || feedbackSubmitting} onPress={() => handleFeedbackQuickReply('helpful', 'The activity felt helpful. How can we build on it tomorrow?')} style={styles.quickReply}><Text style={styles.quickReplyText}>It was helpful</Text></Pressable>
+                </View>
+                <TextInput accessibilityLabel="Message Raise Safe" editable={!conversationSending} maxLength={1000} multiline onChangeText={setMessageDraft} placeholder="What would you like support with?" style={[styles.input, styles.chatInput]} value={messageDraft} />
+                <Pressable accessibilityRole="button" disabled={conversationSending} onPress={() => handleSendMessage()} style={styles.guidanceButton}>
+                  <Text style={styles.guidanceButtonText}>{conversationSending ? 'Thinking…' : 'Send message'}</Text>
+                </Pressable>
+                <Text style={styles.safetyNote}>Raise Safe offers practical coaching, not diagnosis or emergency support. For urgent safety concerns, contact local emergency or qualified professional services.</Text>
+              </View>
+            ) : null}
             {activeChild ? (
               <View style={styles.guidanceCard}>
                 <Text style={styles.childListTitle}>Today’s guidance for {activeChild.name}</Text>
@@ -600,5 +696,93 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     textTransform: 'capitalize',
+  },
+  chatCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D9E1DE',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 12,
+    padding: 16,
+  },
+  messageList: {
+    gap: 10,
+  },
+  parentMessage: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#234E52',
+    borderRadius: 12,
+    gap: 5,
+    maxWidth: '92%',
+    padding: 12,
+  },
+  coachMessage: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#EEF3F1',
+    borderRadius: 12,
+    gap: 6,
+    maxWidth: '96%',
+    padding: 12,
+  },
+  parentMessageLabel: {
+    color: '#D9E1DE',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  coachMessageLabel: {
+    color: '#537276',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  parentMessageText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  coachMessageText: {
+    color: '#16383B',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  messageContext: {
+    borderTopColor: '#B7C9C5',
+    borderTopWidth: 1,
+    gap: 3,
+    marginTop: 4,
+    paddingTop: 8,
+  },
+  messageContextLabel: {
+    color: '#537276',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  messageContextText: {
+    color: '#4A5F61',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  quickReplyRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  quickReply: {
+    borderColor: '#537276',
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  quickReplyText: {
+    color: '#234E52',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  chatInput: {
+    minHeight: 82,
+    textAlignVertical: 'top',
   },
 });

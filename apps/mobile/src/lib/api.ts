@@ -37,6 +37,15 @@ export type ActivityFeedback = {
   createdAt: string;
 };
 
+export type ConversationMessage = {
+  id: string;
+  role: 'parent' | 'coach';
+  content: string;
+  source: string | null;
+  why: string | null;
+  createdAt: string;
+};
+
 export async function checkApiHealth() {
   const response = await fetch(`${API_URL}/v1/health`);
   if (!response.ok) throw new Error('Raise Safe API is unavailable');
@@ -126,4 +135,24 @@ export async function createActivityFeedback(token: string, childId: string, inp
   const body = await response.json() as { error?: string; feedback?: ActivityFeedback };
   if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not save activity feedback');
   return body.feedback;
+}
+
+export async function getConversation(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await response.json() as { error?: string; conversation?: { id: string | null; messages: ConversationMessage[] } };
+  if (!response.ok || !body.conversation) throw new Error(body.error ?? 'Could not load conversation');
+  return body.conversation;
+}
+
+export async function sendConversationMessage(token: string, childId: string, message: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message }),
+  });
+  const body = await response.json() as { error?: string; messages?: ConversationMessage[] };
+  if (!response.ok || !body.messages) throw new Error(body.error ?? 'Could not send your message');
+  return body.messages;
 }

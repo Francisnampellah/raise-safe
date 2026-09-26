@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { authRoutes } from './features/auth/routes';
 import { childrenRoutes } from './features/children/routes';
+import { conversationRoutes } from './features/conversation/routes';
 import { createPrismaClient, type DatabaseClient } from './lib/prisma';
 
 type Bindings = {
@@ -38,6 +39,7 @@ app.get('/v1/health', async (c) => {
 
 app.route('/v1/auth', authRoutes);
 app.route('/v1/children', childrenRoutes);
+app.route('/v1/children', conversationRoutes);
 
 export default {
   fetch: app.fetch,
