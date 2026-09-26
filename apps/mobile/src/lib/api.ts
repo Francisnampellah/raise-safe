@@ -61,7 +61,13 @@ export async function getChildren(token: string) {
 
 export async function createChild(
   token: string,
-  input: { name: string; age?: number },
+  input: {
+    name: string;
+    age?: number;
+    interests?: string;
+    challenges?: string;
+    goals?: string;
+  },
 ) {
   const response = await fetch(`${API_URL}/v1/children`, {
     method: 'POST',
@@ -71,7 +77,7 @@ export async function createChild(
     },
     body: JSON.stringify(input),
   });
-  const body = await response.json() as { error?: string; child?: { id: string; name: string } };
+  const body = await response.json() as { error?: string; child?: Child };
   if (!response.ok || !body.child) throw new Error(body.error ?? 'Could not create child profile');
   return body.child;
 }

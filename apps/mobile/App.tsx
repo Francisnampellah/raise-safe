@@ -16,6 +16,10 @@ export default function App() {
   const [restoringSession, setRestoringSession] = useState(true);
   const [isLogin, setIsLogin] = useState(false);
   const [childName, setChildName] = useState('');
+  const [childAge, setChildAge] = useState('');
+  const [childInterests, setChildInterests] = useState('');
+  const [childChallenges, setChildChallenges] = useState('');
+  const [childGoals, setChildGoals] = useState('');
   const [childMessage, setChildMessage] = useState('');
 
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
@@ -68,18 +72,50 @@ export default function App() {
 
   const handleCreateChild = async () => {
     if (!sessionToken) return;
+    const name = childName.trim();
+    const ageText = childAge.trim();
+    const age = ageText ? Number(ageText) : undefined;
+
+    if (!name) {
+      setChildMessage('Add your child\'s name to begin their raising plan.');
+      return;
+    }
+    if (ageText && (age === undefined || !Number.isInteger(age) || age < 0 || age > 25)) {
+      setChildMessage('Enter an age from 0 to 25, or leave it blank.');
+      return;
+    }
+
     setChecking(true);
+    setChildMessage('');
     try {
-      const child = await createChild(sessionToken, { name: childName });
-      setChildren((current) => [...current, child as Child]);
+      const child = await createChild(sessionToken, {
+        name,
+        ...(age !== undefined ? { age } : {}),
+        ...(childInterests.trim() ? { interests: childInterests.trim() } : {}),
+        ...(childChallenges.trim() ? { challenges: childChallenges.trim() } : {}),
+        ...(childGoals.trim() ? { goals: childGoals.trim() } : {}),
+      });
+      setChildren((current) => [child, ...current]);
       setChildName('');
-      setChildMessage(`${child.name}'s profile is saved. Next: personalized coaching.`);
+      setChildAge('');
+      setChildInterests('');
+      setChildChallenges('');
+      setChildGoals('');
+      setChildMessage(`${child.name}'s raising plan is ready. Their profile is saved for personalized coaching.`);
     } catch (error) {
       setChildMessage(error instanceof Error ? error.message : 'Could not save child profile');
     } finally {
       setChecking(false);
     }
   };
+
+  const activeChild = children[0];
+  const progressSteps = [
+    { label: 'Account created', complete: true },
+    { label: 'Child profile added', complete: Boolean(activeChild) },
+    { label: 'Goals or challenges added', complete: Boolean(activeChild?.goals || activeChild?.challenges) },
+  ];
+  const completedSteps = progressSteps.filter((step) => step.complete).length;
 
   const handleLogout = async () => {
     if (sessionToken) await logOut(sessionToken);
@@ -119,16 +155,32 @@ export default function App() {
         ) : (
           <>
             <Text style={styles.stepTitle}>Welcome, {parentEmail}</Text>
-            <Text style={styles.stepBody}>You can add more children anytime. This helps the coach give relevant guidance.</Text>
-            {children.length > 0 ? (
-              <View style={styles.childList}>
-                <Text style={styles.childListTitle}>Your children</Text>
-                {children.map((child) => <Text key={child.id} style={styles.childName}>• {child.name}</Text>)}
+            <Text style={styles.stepBody}>Create a child profile to start a focused, personalized raising plan.</Text>
+            <View style={styles.progressCard}>
+              <View style={styles.progressHeader}>
+                <Text style={styles.childListTitle}>Onboarding status</Text>
+                <Text style={styles.progressCount}>{completedSteps} of {progressSteps.length}</Text>
               </View>
-            ) : null}
-            <TextInput accessibilityLabel="Child name" onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} />
+              {progressSteps.map((step) => (
+                <Text key={step.label} style={step.complete ? styles.progressComplete : styles.progressPending}>
+                  {step.complete ? '✓' : '○'} {step.label}
+                </Text>
+              ))}
+            </View>
+            {activeChild ? (
+              <View style={styles.childList}>
+                <Text style={styles.childListTitle}>{activeChild.name}'s plan</Text>
+                <Text style={styles.planStatus}>{activeChild.goals || activeChild.challenges ? 'Profile complete — ready for tailored coaching.' : 'Profile saved — add a goal or challenge to personalize coaching.'}</Text>
+                {children.slice(1).map((child) => <Text key={child.id} style={styles.childName}>• {child.name}</Text>)}
+              </View>
+            ) : <Text style={styles.sectionTitle}>Start your first raising plan</Text>}
+            <TextInput accessibilityLabel="Child name" autoCapitalize="words" maxLength={80} onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} />
+            <TextInput accessibilityLabel="Child age" keyboardType="number-pad" maxLength={2} onChangeText={setChildAge} placeholder="Age (optional)" style={styles.input} value={childAge} />
+            <TextInput accessibilityLabel="Child interests" maxLength={500} multiline onChangeText={setChildInterests} placeholder="What do they enjoy? (optional)" style={[styles.input, styles.multilineInput]} value={childInterests} />
+            <TextInput accessibilityLabel="Child challenges" maxLength={500} multiline onChangeText={setChildChallenges} placeholder="A current challenge (optional)" style={[styles.input, styles.multilineInput]} value={childChallenges} />
+            <TextInput accessibilityLabel="Child goals" maxLength={500} multiline onChangeText={setChildGoals} placeholder="What would you like support with? (optional)" style={[styles.input, styles.multilineInput]} value={childGoals} />
             <Pressable accessibilityRole="button" style={styles.button} onPress={handleCreateChild} disabled={checking || !childName.trim()}>
-              <Text style={styles.buttonText}>{checking ? 'Saving…' : 'Save child profile'}</Text>
+              <Text style={styles.buttonText}>{checking ? 'Saving…' : 'Create raising plan'}</Text>
             </Pressable>
             {childMessage ? <Text style={styles.connection}>{childMessage}</Text> : null}
             <Pressable accessibilityRole="button" onPress={handleLogout}>
@@ -262,5 +314,45 @@ const styles = StyleSheet.create({
   },
   childName: {
     color: '#4A5F61',
+  },
+  planStatus: {
+    color: '#4A5F61',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  progressCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D9E1DE',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    padding: 14,
+  },
+  progressHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  progressCount: {
+    color: '#537276',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  progressComplete: {
+    color: '#234E52',
+    fontSize: 14,
+  },
+  progressPending: {
+    color: '#758684',
+    fontSize: 14,
+  },
+  sectionTitle: {
+    color: '#16383B',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  multilineInput: {
+    minHeight: 74,
+    textAlignVertical: 'top',
   },
 });
