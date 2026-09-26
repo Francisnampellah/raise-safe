@@ -25,19 +25,54 @@ const issueSession = async (db: DatabaseClient, userId: string) => {
   return { token, expiresAt };
 };
 
+const isUniqueConstraintError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+
+  const record = error as { code?: unknown; message?: unknown };
+  return (
+    record.code === 'P2002' ||
+    (typeof record.message === 'string' && /unique constraint failed/i.test(record.message))
+  );
+};
+
+const unavailable = (c: { json: (body: { error: string }, status: 503) => Response }) =>
+  c.json({ error: 'Account setup is temporarily unavailable. Please try again.' }, 503);
+
 export const authRoutes = new Hono<{ Bindings: { DB: D1Database }; Variables: { userId: string; prisma: DatabaseClient } }>();
 
 authRoutes.post('/signup', zValidator('json', credentialsSchema), async (c) => {
   const { email, password } = c.req.valid('json');
   const userId = crypto.randomUUID();
+
+  let passwordHash: string;
+  try {
+    passwordHash = await hashPassword(password);
+  } catch (error) {
+    console.error('auth.signup.failed', { stage: 'password-hash', name: error instanceof Error ? error.name : 'unknown' });
+    return unavailable(c);
+  }
+
   try {
     await c.get('prisma').user.create({
-      data: { id: userId, email, passwordHash: await hashPassword(password), createdAt: new Date() },
+      data: { id: userId, email, passwordHash, createdAt: new Date() },
     });
-  } catch {
-    return c.json({ error: 'An account with that email already exists' }, 409);
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return c.json({ error: 'An account with that email already exists' }, 409);
+    }
+
+    console.error('auth.signup.failed', { stage: 'user-create', name: error instanceof Error ? error.name : 'unknown' });
+    return unavailable(c);
   }
-  const session = await issueSession(c.get('prisma'), userId);
+
+  let session: Awaited<ReturnType<typeof issueSession>>;
+  try {
+    session = await issueSession(c.get('prisma'), userId);
+  } catch (error) {
+    console.error('auth.signup.failed', { stage: 'session-create', name: error instanceof Error ? error.name : 'unknown' });
+    return unavailable(c);
+  }
+
   return c.json({ user: { id: userId, email }, session }, 201);
 });
 
