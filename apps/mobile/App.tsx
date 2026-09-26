@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createChild, getChildren, getDailyGuidance, logIn, logOut, signUp, type AuthResult, type Child, type DailyGuidance } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, getActivityFeedback, getChildren, getDailyGuidance, logIn, logOut, signUp, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type DailyGuidance } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -17,6 +17,11 @@ export default function App() {
   const [guidance, setGuidance] = useState<DailyGuidance | null>(null);
   const [guidanceError, setGuidanceError] = useState('');
   const [guidanceLoading, setGuidanceLoading] = useState(false);
+  const [activityFeedback, setActivityFeedback] = useState<ActivityFeedback[]>([]);
+  const [feedbackNote, setFeedbackNote] = useState('');
+  const [feedbackError, setFeedbackError] = useState('');
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const [isLogin, setIsLogin] = useState(false);
   const [childName, setChildName] = useState('');
@@ -26,6 +31,18 @@ export default function App() {
   const [childGoals, setChildGoals] = useState('');
   const [childMessage, setChildMessage] = useState('');
 
+  const loadActivityFeedback = async (childId: string, token: string) => {
+    setFeedbackLoading(true);
+    setFeedbackError('');
+    try {
+      setActivityFeedback(await getActivityFeedback(token, childId));
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Could not load activity feedback');
+    } finally {
+      setFeedbackLoading(false);
+    }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
@@ -33,6 +50,7 @@ export default function App() {
       const savedChildren = await getChildren(savedSession.session.token);
       setChildren(savedChildren);
       setSelectedChildId(savedChildren[0]?.id ?? null);
+      if (savedChildren[0]) void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
     } catch {
       await clearSession();
       setSessionToken(null);
@@ -105,6 +123,9 @@ export default function App() {
       setSelectedChildId(child.id);
       setGuidance(null);
       setGuidanceError('');
+      setActivityFeedback([]);
+      setFeedbackNote('');
+      setFeedbackError('');
       setChildName('');
       setChildAge('');
       setChildInterests('');
@@ -135,6 +156,9 @@ export default function App() {
     setSelectedChildId(null);
     setGuidance(null);
     setGuidanceError('');
+    setActivityFeedback([]);
+    setFeedbackNote('');
+    setFeedbackError('');
     setAuthMessage('You have been signed out.');
   };
 
@@ -142,6 +166,10 @@ export default function App() {
     setSelectedChildId(child.id);
     setGuidance(null);
     setGuidanceError('');
+    setActivityFeedback([]);
+    setFeedbackNote('');
+    setFeedbackError('');
+    if (sessionToken) void loadActivityFeedback(child.id, sessionToken);
   };
 
   const handleLoadGuidance = async () => {
@@ -154,6 +182,22 @@ export default function App() {
       setGuidanceError(error instanceof Error ? error.message : 'Could not create today\'s guidance');
     } finally {
       setGuidanceLoading(false);
+    }
+  };
+
+  const handleActivityFeedback = async (status: ActivityFeedbackStatus) => {
+    if (!sessionToken || !activeChild) return;
+    const note = feedbackNote.trim();
+    setFeedbackSubmitting(true);
+    setFeedbackError('');
+    try {
+      const feedback = await createActivityFeedback(sessionToken, activeChild.id, { status, ...(note ? { note } : {}) });
+      setActivityFeedback((current) => [feedback, ...current]);
+      setFeedbackNote('');
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Could not save activity feedback');
+    } finally {
+      setFeedbackSubmitting(false);
     }
   };
 
@@ -232,6 +276,31 @@ export default function App() {
                     <Text style={styles.safetyNote}>{guidance.safetyNote}</Text>
                   </View>
                 ) : !guidanceLoading && !guidanceError ? <Text style={styles.planStatus}>Build a short, thoughtful plan when you are ready.</Text> : null}
+                {guidance ? (
+                  <View style={styles.feedbackSection}>
+                    <Text style={styles.guidanceLabel}>ACTIVITY UPDATE</Text>
+                    <Text style={styles.planStatus}>How did this activity fit today? A short note is optional.</Text>
+                    <TextInput accessibilityLabel="Optional parent reflection" editable={!feedbackSubmitting} maxLength={500} multiline onChangeText={setFeedbackNote} placeholder="What worked, or what would you change?" style={[styles.input, styles.reflectionInput]} value={feedbackNote} />
+                    <View style={styles.feedbackActions}>
+                      <Pressable accessibilityRole="button" disabled={feedbackSubmitting} onPress={() => handleActivityFeedback('completed')} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Completed</Text></Pressable>
+                      <Pressable accessibilityRole="button" disabled={feedbackSubmitting} onPress={() => handleActivityFeedback('skipped')} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Skipped</Text></Pressable>
+                      <Pressable accessibilityRole="button" disabled={feedbackSubmitting} onPress={() => handleActivityFeedback('helpful')} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Helpful</Text></Pressable>
+                      <Pressable accessibilityRole="button" disabled={feedbackSubmitting} onPress={() => handleActivityFeedback('not_a_fit')} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Not a fit</Text></Pressable>
+                    </View>
+                  </View>
+                ) : null}
+                <View style={styles.historySection}>
+                  <Text style={styles.guidanceLabel}>RECENT ACTIVITY UPDATES</Text>
+                  {feedbackLoading ? <Text style={styles.planStatus}>Loading activity history…</Text> : null}
+                  {feedbackError ? <Text style={styles.errorText}>{feedbackError}</Text> : null}
+                  {!feedbackLoading && !feedbackError && activityFeedback.length === 0 ? <Text style={styles.planStatus}>No activity updates yet. Your feedback stays visible only to you and is not used for scoring.</Text> : null}
+                  {!feedbackLoading && activityFeedback.slice(0, 3).map((feedback) => (
+                    <View key={feedback.id} style={styles.historyItem}>
+                      <Text style={styles.historyStatus}>{feedback.status.replaceAll('_', ' ')}</Text>
+                      {feedback.note ? <Text style={styles.planStatus}>{feedback.note}</Text> : null}
+                    </View>
+                  ))}
+                </View>
                 <Pressable accessibilityRole="button" style={styles.guidanceButton} onPress={handleLoadGuidance} disabled={guidanceLoading}>
                   <Text style={styles.guidanceButtonText}>{guidanceLoading ? 'Creating plan…' : guidance ? 'Refresh today’s plan' : 'Create today’s plan'}</Text>
                 </Pressable>
@@ -485,5 +554,51 @@ const styles = StyleSheet.create({
     color: '#A53737',
     fontSize: 13,
     lineHeight: 18,
+  },
+  feedbackSection: {
+    borderTopColor: '#B7D8E8',
+    borderTopWidth: 1,
+    gap: 8,
+    paddingTop: 12,
+  },
+  reflectionInput: {
+    backgroundColor: '#FFFFFF',
+    minHeight: 78,
+  },
+  feedbackActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  feedbackButton: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#537276',
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  feedbackButtonText: {
+    color: '#234E52',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  historySection: {
+    borderTopColor: '#B7D8E8',
+    borderTopWidth: 1,
+    gap: 8,
+    paddingTop: 12,
+  },
+  historyItem: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    gap: 3,
+    padding: 10,
+  },
+  historyStatus: {
+    color: '#234E52',
+    fontSize: 13,
+    fontWeight: '700',
+    textTransform: 'capitalize',
   },
 });

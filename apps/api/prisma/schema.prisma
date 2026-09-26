@@ -17,6 +17,7 @@ model User {
   createdAt    DateTime  @map("created_at")
   sessions     Session[]
   children     Child[]
+  activityFeedback ActivityFeedback[]
 
   @@map("users")
 }
@@ -44,7 +45,23 @@ model Child {
   goals      String?
   createdAt  DateTime @map("created_at")
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityFeedback ActivityFeedback[]
 
   @@index([userId], map: "idx_children_user_id")
   @@map("children")
+}
+
+model ActivityFeedback {
+  id        String   @id
+  userId    String   @map("user_id")
+  childId   String   @map("child_id")
+  status    String
+  note      String?
+  createdAt DateTime @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@index([childId, createdAt], map: "idx_activity_feedback_child_created_at")
+  @@index([userId, childId], map: "idx_activity_feedback_user_child")
+  @@map("activity_feedback")
 }

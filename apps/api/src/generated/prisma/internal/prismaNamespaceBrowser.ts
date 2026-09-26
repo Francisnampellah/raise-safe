@@ -53,7 +53,8 @@ export const AnyNull = runtime.AnyNull
 export const ModelName = {
   User: 'User',
   Session: 'Session',
-  Child: 'Child'
+  Child: 'Child',
+  ActivityFeedback: 'ActivityFeedback'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -103,6 +104,18 @@ export const ChildScalarFieldEnum = {
 } as const
 
 export type ChildScalarFieldEnum = (typeof ChildScalarFieldEnum)[keyof typeof ChildScalarFieldEnum]
+
+
+export const ActivityFeedbackScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  status: 'status',
+  note: 'note',
+  createdAt: 'createdAt'
+} as const
+
+export type ActivityFeedbackScalarFieldEnum = (typeof ActivityFeedbackScalarFieldEnum)[keyof typeof ActivityFeedbackScalarFieldEnum]
 
 
 export const SortOrder = {

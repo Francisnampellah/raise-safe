@@ -11,4 +11,5 @@
 export type * from './models/User'
 export type * from './models/Session'
 export type * from './models/Child'
+export type * from './models/ActivityFeedback'
 export type * from './commonInputTypes'

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
 import { createDailyGuidance } from '../guidance/plan';
+import { activityFeedbackSchema } from '../guidance/feedback';
 
 const childSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -12,6 +13,7 @@ const childSchema = z.object({
   challenges: z.string().trim().max(500).optional(),
   goals: z.string().trim().max(500).optional(),
 });
+const childIdSchema = z.object({ id: z.string().uuid() });
 
 export const childrenRoutes = new Hono<{ Bindings: { DB: D1Database }; Variables: { userId: string; prisma: DatabaseClient } }>();
 childrenRoutes.use('*', requireSession);
@@ -25,7 +27,7 @@ childrenRoutes.get('/', async (c) => {
   return c.json({ children });
 });
 
-childrenRoutes.get('/:id/guidance', zValidator('param', z.object({ id: z.string().uuid() })), async (c) => {
+childrenRoutes.get('/:id/guidance', zValidator('param', childIdSchema), async (c) => {
   const { id } = c.req.valid('param');
   const child = await c.get('prisma').child.findFirst({
     where: { id, userId: c.get('userId') },
@@ -34,6 +36,35 @@ childrenRoutes.get('/:id/guidance', zValidator('param', z.object({ id: z.string(
   if (!child) return c.json({ error: 'Child profile not found' }, 404);
 
   return c.json({ guidance: createDailyGuidance(child) });
+});
+
+childrenRoutes.get('/:id/activity-feedback', zValidator('param', childIdSchema), async (c) => {
+  const { id } = c.req.valid('param');
+  const userId = c.get('userId');
+  const child = await c.get('prisma').child.findFirst({ where: { id, userId }, select: { id: true } });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+
+  const feedback = await c.get('prisma').activityFeedback.findMany({
+    where: { childId: id, userId },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+    select: { id: true, status: true, note: true, createdAt: true },
+  });
+  return c.json({ feedback });
+});
+
+childrenRoutes.post('/:id/activity-feedback', zValidator('param', childIdSchema), zValidator('json', activityFeedbackSchema), async (c) => {
+  const { id: childId } = c.req.valid('param');
+  const userId = c.get('userId');
+  const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { id: true } });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+
+  const input = c.req.valid('json');
+  const feedback = await c.get('prisma').activityFeedback.create({
+    data: { id: crypto.randomUUID(), userId, childId, ...input, createdAt: new Date() },
+    select: { id: true, status: true, note: true, createdAt: true },
+  });
+  return c.json({ feedback }, 201);
 });
 
 childrenRoutes.post('/', zValidator('json', childSchema), async (c) => {

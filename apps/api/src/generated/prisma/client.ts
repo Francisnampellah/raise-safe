@@ -53,3 +53,8 @@ export type Session = Prisma.SessionModel
  * 
  */
 export type Child = Prisma.ChildModel
+/**
+ * Model ActivityFeedback
+ * 
+ */
+export type ActivityFeedback = Prisma.ActivityFeedbackModel

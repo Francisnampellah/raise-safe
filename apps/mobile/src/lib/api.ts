@@ -28,6 +28,15 @@ export type DailyGuidance = {
   safetyNote: string;
 };
 
+export type ActivityFeedbackStatus = 'completed' | 'skipped' | 'helpful' | 'not_a_fit';
+
+export type ActivityFeedback = {
+  id: string;
+  status: ActivityFeedbackStatus;
+  note: string | null;
+  createdAt: string;
+};
+
 export async function checkApiHealth() {
   const response = await fetch(`${API_URL}/v1/health`);
   if (!response.ok) throw new Error('Raise Safe API is unavailable');
@@ -97,4 +106,24 @@ export async function getDailyGuidance(token: string, childId: string) {
   const body = await response.json() as { error?: string; guidance?: DailyGuidance };
   if (!response.ok || !body.guidance) throw new Error(body.error ?? 'Could not create today\'s guidance');
   return body.guidance;
+}
+
+export async function getActivityFeedback(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/activity-feedback`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await response.json() as { error?: string; feedback?: ActivityFeedback[] };
+  if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not load activity feedback');
+  return body.feedback;
+}
+
+export async function createActivityFeedback(token: string, childId: string, input: { status: ActivityFeedbackStatus; note?: string }) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/activity-feedback`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const body = await response.json() as { error?: string; feedback?: ActivityFeedback };
+  if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not save activity feedback');
+  return body.feedback;
 }

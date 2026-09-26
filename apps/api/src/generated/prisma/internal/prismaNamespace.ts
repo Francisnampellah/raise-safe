@@ -399,7 +399,8 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 export const ModelName = {
   User: 'User',
   Session: 'Session',
-  Child: 'Child'
+  Child: 'Child',
+  ActivityFeedback: 'ActivityFeedback'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -415,7 +416,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "session" | "child"
+    modelProps: "user" | "session" | "child" | "activityFeedback"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -641,6 +642,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ActivityFeedback: {
+      payload: Prisma.$ActivityFeedbackPayload<ExtArgs>
+      fields: Prisma.ActivityFeedbackFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ActivityFeedbackFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ActivityFeedbackFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>
+        }
+        findFirst: {
+          args: Prisma.ActivityFeedbackFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ActivityFeedbackFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>
+        }
+        findMany: {
+          args: Prisma.ActivityFeedbackFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>[]
+        }
+        create: {
+          args: Prisma.ActivityFeedbackCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>
+        }
+        createMany: {
+          args: Prisma.ActivityFeedbackCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ActivityFeedbackCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>[]
+        }
+        delete: {
+          args: Prisma.ActivityFeedbackDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>
+        }
+        update: {
+          args: Prisma.ActivityFeedbackUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>
+        }
+        deleteMany: {
+          args: Prisma.ActivityFeedbackDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ActivityFeedbackUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ActivityFeedbackUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>[]
+        }
+        upsert: {
+          args: Prisma.ActivityFeedbackUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ActivityFeedbackPayload>
+        }
+        aggregate: {
+          args: Prisma.ActivityFeedbackAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateActivityFeedback>
+        }
+        groupBy: {
+          args: Prisma.ActivityFeedbackGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ActivityFeedbackGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ActivityFeedbackCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ActivityFeedbackCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -711,6 +786,18 @@ export const ChildScalarFieldEnum = {
 } as const
 
 export type ChildScalarFieldEnum = (typeof ChildScalarFieldEnum)[keyof typeof ChildScalarFieldEnum]
+
+
+export const ActivityFeedbackScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  status: 'status',
+  note: 'note',
+  createdAt: 'createdAt'
+} as const
+
+export type ActivityFeedbackScalarFieldEnum = (typeof ActivityFeedbackScalarFieldEnum)[keyof typeof ActivityFeedbackScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -916,6 +1003,7 @@ export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
   session?: Prisma.SessionOmit
   child?: Prisma.ChildOmit
+  activityFeedback?: Prisma.ActivityFeedbackOmit
 }
 
 /* Types for Logging */
