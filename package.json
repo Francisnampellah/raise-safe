@@ -1,0 +1,11 @@
+{
+  "name": "raise-safe",
+  "private": true,
+  "packageManager": "pnpm@11.8.0",
+  "scripts": {
+    "dev:api": "pnpm --filter @raise-safe/api dev",
+    "dev:mobile": "pnpm --filter @raise-safe/mobile start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}

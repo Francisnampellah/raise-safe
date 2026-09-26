@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "raise-safe-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-26",
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "raise-safe-development",
+      "database_id": "4d16033f-330c-42ac-8a4a-60e749c6345e",
+      "migrations_dir": "./migrations/d1"
+    }
+  ],
+  "triggers": { "crons": ["0 * * * *"] }
+}

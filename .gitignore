@@ -1,0 +1,8 @@
+node_modules/
+.expo/
+.wrangler/
+.dev.vars
+.env
+dist/
+coverage/
+*.log

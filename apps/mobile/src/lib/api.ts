@@ -1,0 +1,77 @@
+// A local URL can still be supplied through EXPO_PUBLIC_API_URL for development.
+// The deployed Worker is the default so Expo Go and physical devices work without
+// requiring a LAN-accessible development server.
+const deployedApiUrl = 'https://raise-safe-api.prome.workers.dev';
+
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? deployedApiUrl;
+
+export type Child = {
+  id: string;
+  name: string;
+  age: number | null;
+  interests: string | null;
+  challenges: string | null;
+  goals: string | null;
+  createdAt: string;
+};
+
+export type AuthResult = {
+  user: { id: string; email: string };
+  session: { token: string; expiresAt: string };
+};
+
+export async function checkApiHealth() {
+  const response = await fetch(`${API_URL}/v1/health`);
+  if (!response.ok) throw new Error('Raise Safe API is unavailable');
+  return response.json() as Promise<{ status: string }>;
+}
+
+export async function signUp(email: string, password: string) {
+  const response = await fetch(`${API_URL}/v1/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await response.json() as { error?: string } & Partial<AuthResult>;
+  if (!response.ok || !body.user || !body.session) throw new Error(body.error ?? 'Could not create account');
+  return body as AuthResult;
+}
+
+export async function logIn(email: string, password: string) {
+  const response = await fetch(`${API_URL}/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await response.json() as { error?: string } & Partial<AuthResult>;
+  if (!response.ok || !body.user || !body.session) throw new Error(body.error ?? 'Could not sign in');
+  return body as AuthResult;
+}
+
+export async function logOut(token: string) {
+  await fetch(`${API_URL}/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+}
+
+export async function getChildren(token: string) {
+  const response = await fetch(`${API_URL}/v1/children`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: string; children?: Child[] };
+  if (!response.ok || !body.children) throw new Error(body.error ?? 'Could not load child profiles');
+  return body.children;
+}
+
+export async function createChild(
+  token: string,
+  input: { name: string; age?: number },
+) {
+  const response = await fetch(`${API_URL}/v1/children`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  });
+  const body = await response.json() as { error?: string; child?: { id: string; name: string } };
+  if (!response.ok || !body.child) throw new Error(body.error ?? 'Could not create child profile');
+  return body.child;
+}

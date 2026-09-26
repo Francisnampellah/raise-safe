@@ -1,0 +1,36 @@
+import { zValidator } from '@hono/zod-validator';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { requireSession } from '../auth/session';
+import type { DatabaseClient } from '../../lib/prisma';
+
+const childSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  age: z.number().int().min(0).max(25).optional(),
+  interests: z.string().trim().max(500).optional(),
+  challenges: z.string().trim().max(500).optional(),
+  goals: z.string().trim().max(500).optional(),
+});
+
+export const childrenRoutes = new Hono<{ Bindings: { DB: D1Database }; Variables: { userId: string; prisma: DatabaseClient } }>();
+childrenRoutes.use('*', requireSession);
+
+childrenRoutes.get('/', async (c) => {
+  const children = await c.get('prisma').child.findMany({
+    where: { userId: c.get('userId') },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, name: true, age: true, interests: true, challenges: true, goals: true, createdAt: true },
+  });
+  return c.json({ children });
+});
+
+childrenRoutes.post('/', zValidator('json', childSchema), async (c) => {
+  const child = c.req.valid('json');
+  const id = crypto.randomUUID();
+  const createdAt = new Date();
+  const savedChild = await c.get('prisma').child.create({
+    data: { id, userId: c.get('userId'), ...child, createdAt },
+    select: { id: true, name: true, age: true, interests: true, challenges: true, goals: true, createdAt: true },
+  });
+  return c.json({ child: savedChild }, 201);
+});

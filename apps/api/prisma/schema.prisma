@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "cloudflare"
+}
+
+// D1 is SQLite during the Worker phase. The API accesses it through the
+// Cloudflare D1 Prisma adapter; it never relies on a database URL at runtime.
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String    @id
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @map("created_at")
+  sessions     Session[]
+  children     Child[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash], map: "idx_sessions_token_hash")
+  @@map("sessions")
+}
+
+model Child {
+  id         String   @id
+  userId     String   @map("user_id")
+  name       String
+  age        Int?
+  interests  String?
+  challenges String?
+  goals      String?
+  createdAt  DateTime @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_children_user_id")
+  @@map("children")
+}
