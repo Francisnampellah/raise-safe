@@ -125,6 +125,23 @@ export async function createChild(
   return body.child;
 }
 
+export async function updateChild(token: string, childId: string, input: Partial<Omit<Child, 'id' | 'createdAt'>>) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  });
+  const body = await response.json() as { error?: string; child?: Child };
+  if (!response.ok || !body.child) throw new Error(body.error ?? 'Could not update child profile');
+  return body.child;
+}
+
+export async function deleteChild(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) {
+    const body = await response.json() as { error?: string };
+    throw new Error(body.error ?? 'Could not delete child profile');
+  }
+}
+
 export async function getDailyGuidance(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/guidance`, {
     headers: { Authorization: `Bearer ${token}` },

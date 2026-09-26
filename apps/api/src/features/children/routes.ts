@@ -14,6 +14,13 @@ const childSchema = z.object({
   goals: z.string().trim().max(500).optional(),
 });
 const childIdSchema = z.object({ id: z.string().uuid() });
+const childUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  age: z.number().int().min(0).max(25).nullable().optional(),
+  interests: z.string().trim().max(500).nullable().optional(),
+  challenges: z.string().trim().max(500).nullable().optional(),
+  goals: z.string().trim().max(500).nullable().optional(),
+}).refine((value) => Object.keys(value).length > 0, 'Provide at least one profile field to update.');
 
 export const childrenRoutes = new Hono<{ Bindings: { DB: D1Database }; Variables: { userId: string; prisma: DatabaseClient } }>();
 childrenRoutes.use('*', requireSession);
@@ -65,6 +72,26 @@ childrenRoutes.post('/:id/activity-feedback', zValidator('param', childIdSchema)
     select: { id: true, status: true, note: true, createdAt: true },
   });
   return c.json({ feedback }, 201);
+});
+
+childrenRoutes.patch('/:id', zValidator('param', childIdSchema), zValidator('json', childUpdateSchema), async (c) => {
+  const { id } = c.req.valid('param');
+  const updated = await c.get('prisma').child.updateMany({
+    where: { id, userId: c.get('userId') },
+    data: c.req.valid('json'),
+  });
+  if (updated.count !== 1) return c.json({ error: 'Child profile not found' }, 404);
+  const child = await c.get('prisma').child.findUnique({
+    where: { id }, select: { id: true, name: true, age: true, interests: true, challenges: true, goals: true, createdAt: true },
+  });
+  return c.json({ child });
+});
+
+childrenRoutes.delete('/:id', zValidator('param', childIdSchema), async (c) => {
+  const { id } = c.req.valid('param');
+  const deleted = await c.get('prisma').child.deleteMany({ where: { id, userId: c.get('userId') } });
+  if (deleted.count !== 1) return c.json({ error: 'Child profile not found' }, 404);
+  return c.body(null, 204);
 });
 
 childrenRoutes.post('/', zValidator('json', childSchema), async (c) => {

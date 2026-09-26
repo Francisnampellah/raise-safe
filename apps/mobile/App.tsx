@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logOut, requestSignInCode, sendConversationMessage, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -35,6 +35,8 @@ export default function App() {
   const [childChallenges, setChildChallenges] = useState('');
   const [childGoals, setChildGoals] = useState('');
   const [childMessage, setChildMessage] = useState('');
+  const [editingChild, setEditingChild] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const loadActivityFeedback = async (childId: string, token: string) => {
     setFeedbackLoading(true);
@@ -167,6 +169,41 @@ export default function App() {
     } finally {
       setChecking(false);
     }
+  };
+
+  const startEditingChild = () => {
+    if (!activeChild) return;
+    setChildName(activeChild.name); setChildAge(activeChild.age?.toString() ?? '');
+    setChildInterests(activeChild.interests ?? ''); setChildChallenges(activeChild.challenges ?? ''); setChildGoals(activeChild.goals ?? '');
+    setChildMessage(''); setConfirmingDelete(false); setEditingChild(true);
+  };
+
+  const handleUpdateChild = async () => {
+    if (!sessionToken || !activeChild) return;
+    const age = childAge.trim() ? Number(childAge.trim()) : null;
+    if (!childName.trim() || (age !== null && (!Number.isInteger(age) || age < 0 || age > 25))) {
+      setChildMessage('Add a name and use an age from 0 to 25, or leave age blank.'); return;
+    }
+    setChecking(true);
+    try {
+      const child = await updateChild(sessionToken, activeChild.id, { name: childName.trim(), age, interests: childInterests.trim() || null, challenges: childChallenges.trim() || null, goals: childGoals.trim() || null });
+      setChildren((current) => current.map((item) => item.id === child.id ? child : item));
+      setEditingChild(false); setChildMessage(`${child.name}'s profile has been updated.`);
+    } catch (error) { setChildMessage(error instanceof Error ? error.message : 'Could not update child profile'); }
+    finally { setChecking(false); }
+  };
+
+  const handleDeleteChild = async () => {
+    if (!sessionToken || !activeChild) return;
+    if (!confirmingDelete) { setConfirmingDelete(true); setChildMessage(`Tap Delete profile again to permanently remove ${activeChild.name}'s profile and related activity history.`); return; }
+    setChecking(true);
+    try {
+      await deleteChild(sessionToken, activeChild.id);
+      const remaining = children.filter((child) => child.id !== activeChild.id);
+      setChildren(remaining); setSelectedChildId(remaining[0]?.id ?? null); setGuidance(null); setActivityFeedback([]); setMessages([]); setEditingChild(false); setConfirmingDelete(false);
+      setChildMessage(`${activeChild.name}'s profile has been removed.`);
+    } catch (error) { setChildMessage(error instanceof Error ? error.message : 'Could not delete child profile'); }
+    finally { setChecking(false); }
   };
 
   const activeChild = children.find((child) => child.id === selectedChildId) ?? children[0];
@@ -311,6 +348,19 @@ export default function App() {
               <View style={styles.childList}>
                 <Text style={styles.childListTitle}>{activeChild.name}'s plan</Text>
                 <Text style={styles.planStatus}>{activeChild.goals || activeChild.challenges ? 'Profile complete — ready for tailored coaching.' : 'Profile saved — add a goal or challenge to personalize coaching.'}</Text>
+                <View style={styles.feedbackActions}>
+                  <Pressable accessibilityRole="button" onPress={startEditingChild} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Edit profile</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={handleDeleteChild} style={styles.feedbackButton}><Text style={styles.errorText}>{confirmingDelete ? 'Confirm delete' : 'Delete profile'}</Text></Pressable>
+                </View>
+                {editingChild ? <View style={styles.profileEditor}>
+                  <TextInput accessibilityLabel="Child name" onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} />
+                  <TextInput accessibilityLabel="Child age" keyboardType="number-pad" onChangeText={setChildAge} placeholder="Age (optional)" style={styles.input} value={childAge} />
+                  <TextInput accessibilityLabel="Child interests" onChangeText={setChildInterests} placeholder="Interests (optional)" style={styles.input} value={childInterests} />
+                  <TextInput accessibilityLabel="Child challenges" onChangeText={setChildChallenges} placeholder="Challenges (optional)" style={styles.input} value={childChallenges} />
+                  <TextInput accessibilityLabel="Child goals" onChangeText={setChildGoals} placeholder="Goals (optional)" style={styles.input} value={childGoals} />
+                  <Pressable accessibilityRole="button" disabled={checking} onPress={handleUpdateChild} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{checking ? 'Saving…' : 'Save profile'}</Text></Pressable>
+                </View> : null}
+                {childMessage ? <Text style={styles.planStatus}>{childMessage}</Text> : null}
                 {children.length > 1 ? (
                   <View style={styles.childPicker}>
                     <Text style={styles.pickerLabel}>Choose a child</Text>
@@ -669,6 +719,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  profileEditor: {
+    gap: 8,
+    marginTop: 4,
   },
   feedbackButton: {
     backgroundColor: '#FFFFFF',
