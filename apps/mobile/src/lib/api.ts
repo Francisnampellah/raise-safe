@@ -20,6 +20,14 @@ export type AuthResult = {
   session: { token: string; expiresAt: string };
 };
 
+export type DailyGuidance = {
+  dailyFocus: string;
+  activity: string;
+  conversationStarter: string;
+  reflection: string;
+  safetyNote: string;
+};
+
 export async function checkApiHealth() {
   const response = await fetch(`${API_URL}/v1/health`);
   if (!response.ok) throw new Error('Raise Safe API is unavailable');
@@ -80,4 +88,13 @@ export async function createChild(
   const body = await response.json() as { error?: string; child?: Child };
   if (!response.ok || !body.child) throw new Error(body.error ?? 'Could not create child profile');
   return body.child;
+}
+
+export async function getDailyGuidance(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/guidance`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await response.json() as { error?: string; guidance?: DailyGuidance };
+  if (!response.ok || !body.guidance) throw new Error(body.error ?? 'Could not create today\'s guidance');
+  return body.guidance;
 }

@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
+import { createDailyGuidance } from '../guidance/plan';
 
 const childSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -22,6 +23,17 @@ childrenRoutes.get('/', async (c) => {
     select: { id: true, name: true, age: true, interests: true, challenges: true, goals: true, createdAt: true },
   });
   return c.json({ children });
+});
+
+childrenRoutes.get('/:id/guidance', zValidator('param', z.object({ id: z.string().uuid() })), async (c) => {
+  const { id } = c.req.valid('param');
+  const child = await c.get('prisma').child.findFirst({
+    where: { id, userId: c.get('userId') },
+    select: { name: true, age: true, interests: true, challenges: true, goals: true },
+  });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+
+  return c.json({ guidance: createDailyGuidance(child) });
 });
 
 childrenRoutes.post('/', zValidator('json', childSchema), async (c) => {

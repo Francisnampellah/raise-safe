@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createChild, getChildren, logIn, logOut, signUp, type AuthResult, type Child } from './src/lib/api';
+import { API_URL, checkApiHealth, createChild, getChildren, getDailyGuidance, logIn, logOut, signUp, type AuthResult, type Child, type DailyGuidance } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -13,6 +13,10 @@ export default function App() {
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [parentEmail, setParentEmail] = useState<string | null>(null);
   const [children, setChildren] = useState<Child[]>([]);
+  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
+  const [guidance, setGuidance] = useState<DailyGuidance | null>(null);
+  const [guidanceError, setGuidanceError] = useState('');
+  const [guidanceLoading, setGuidanceLoading] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const [isLogin, setIsLogin] = useState(false);
   const [childName, setChildName] = useState('');
@@ -26,7 +30,9 @@ export default function App() {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
     try {
-      setChildren(await getChildren(savedSession.session.token));
+      const savedChildren = await getChildren(savedSession.session.token);
+      setChildren(savedChildren);
+      setSelectedChildId(savedChildren[0]?.id ?? null);
     } catch {
       await clearSession();
       setSessionToken(null);
@@ -96,6 +102,9 @@ export default function App() {
         ...(childGoals.trim() ? { goals: childGoals.trim() } : {}),
       });
       setChildren((current) => [child, ...current]);
+      setSelectedChildId(child.id);
+      setGuidance(null);
+      setGuidanceError('');
       setChildName('');
       setChildAge('');
       setChildInterests('');
@@ -109,7 +118,7 @@ export default function App() {
     }
   };
 
-  const activeChild = children[0];
+  const activeChild = children.find((child) => child.id === selectedChildId) ?? children[0];
   const progressSteps = [
     { label: 'Account created', complete: true },
     { label: 'Child profile added', complete: Boolean(activeChild) },
@@ -123,7 +132,29 @@ export default function App() {
     setSessionToken(null);
     setParentEmail(null);
     setChildren([]);
+    setSelectedChildId(null);
+    setGuidance(null);
+    setGuidanceError('');
     setAuthMessage('You have been signed out.');
+  };
+
+  const selectChild = (child: Child) => {
+    setSelectedChildId(child.id);
+    setGuidance(null);
+    setGuidanceError('');
+  };
+
+  const handleLoadGuidance = async () => {
+    if (!sessionToken || !activeChild) return;
+    setGuidanceLoading(true);
+    setGuidanceError('');
+    try {
+      setGuidance(await getDailyGuidance(sessionToken, activeChild.id));
+    } catch (error) {
+      setGuidanceError(error instanceof Error ? error.message : 'Could not create today\'s guidance');
+    } finally {
+      setGuidanceLoading(false);
+    }
   };
 
   return (
@@ -171,9 +202,41 @@ export default function App() {
               <View style={styles.childList}>
                 <Text style={styles.childListTitle}>{activeChild.name}'s plan</Text>
                 <Text style={styles.planStatus}>{activeChild.goals || activeChild.challenges ? 'Profile complete — ready for tailored coaching.' : 'Profile saved — add a goal or challenge to personalize coaching.'}</Text>
-                {children.slice(1).map((child) => <Text key={child.id} style={styles.childName}>• {child.name}</Text>)}
+                {children.length > 1 ? (
+                  <View style={styles.childPicker}>
+                    <Text style={styles.pickerLabel}>Choose a child</Text>
+                    {children.map((child) => (
+                      <Pressable key={child.id} accessibilityRole="button" onPress={() => selectChild(child)} style={[styles.childPickerButton, child.id === activeChild.id && styles.childPickerButtonActive]}>
+                        <Text style={child.id === activeChild.id ? styles.childPickerTextActive : styles.childPickerText}>{child.name}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ) : <Text style={styles.sectionTitle}>Start your first raising plan</Text>}
+            {activeChild ? (
+              <View style={styles.guidanceCard}>
+                <Text style={styles.childListTitle}>Today’s guidance for {activeChild.name}</Text>
+                {guidanceLoading ? <Text style={styles.planStatus}>Creating a practical plan from {activeChild.name}'s profile…</Text> : null}
+                {guidanceError ? <Text style={styles.errorText}>{guidanceError}</Text> : null}
+                {guidance ? (
+                  <View style={styles.guidanceContent}>
+                    <Text style={styles.guidanceLabel}>DAILY FOCUS</Text>
+                    <Text style={styles.planStatus}>{guidance.dailyFocus}</Text>
+                    <Text style={styles.guidanceLabel}>ACTIVITY</Text>
+                    <Text style={styles.planStatus}>{guidance.activity}</Text>
+                    <Text style={styles.guidanceLabel}>TRY ASKING</Text>
+                    <Text style={styles.planStatus}>{guidance.conversationStarter}</Text>
+                    <Text style={styles.guidanceLabel}>REFLECT</Text>
+                    <Text style={styles.planStatus}>{guidance.reflection}</Text>
+                    <Text style={styles.safetyNote}>{guidance.safetyNote}</Text>
+                  </View>
+                ) : !guidanceLoading && !guidanceError ? <Text style={styles.planStatus}>Build a short, thoughtful plan when you are ready.</Text> : null}
+                <Pressable accessibilityRole="button" style={styles.guidanceButton} onPress={handleLoadGuidance} disabled={guidanceLoading}>
+                  <Text style={styles.guidanceButtonText}>{guidanceLoading ? 'Creating plan…' : guidance ? 'Refresh today’s plan' : 'Create today’s plan'}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <TextInput accessibilityLabel="Child name" autoCapitalize="words" maxLength={80} onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} />
             <TextInput accessibilityLabel="Child age" keyboardType="number-pad" maxLength={2} onChangeText={setChildAge} placeholder="Age (optional)" style={styles.input} value={childAge} />
             <TextInput accessibilityLabel="Child interests" maxLength={500} multiline onChangeText={setChildInterests} placeholder="What do they enjoy? (optional)" style={[styles.input, styles.multilineInput]} value={childInterests} />
@@ -354,5 +417,73 @@ const styles = StyleSheet.create({
   multilineInput: {
     minHeight: 74,
     textAlignVertical: 'top',
+  },
+  childPicker: {
+    gap: 8,
+    marginTop: 4,
+  },
+  pickerLabel: {
+    color: '#537276',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  childPickerButton: {
+    borderColor: '#B7C9C5',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  childPickerButtonActive: {
+    backgroundColor: '#234E52',
+    borderColor: '#234E52',
+  },
+  childPickerText: {
+    color: '#234E52',
+    fontWeight: '700',
+  },
+  childPickerTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  guidanceCard: {
+    backgroundColor: '#E6F4FE',
+    borderColor: '#B7D8E8',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 12,
+    padding: 16,
+  },
+  guidanceContent: {
+    gap: 6,
+  },
+  guidanceLabel: {
+    color: '#537276',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginTop: 7,
+  },
+  guidanceButton: {
+    alignItems: 'center',
+    backgroundColor: '#234E52',
+    borderRadius: 10,
+    paddingVertical: 12,
+  },
+  guidanceButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  safetyNote: {
+    color: '#537276',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 8,
+  },
+  errorText: {
+    color: '#A53737',
+    fontSize: 13,
+    lineHeight: 18,
   },
 });
