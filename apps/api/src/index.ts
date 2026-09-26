@@ -6,6 +6,9 @@ import { createPrismaClient, type DatabaseClient } from './lib/prisma';
 
 type Bindings = {
   DB: D1Database;
+  AI: Ai;
+  AI_PROVIDER?: string;
+  AI_MODEL?: string;
   ENVIRONMENT?: 'development' | 'staging' | 'production';
 };
 

@@ -4,6 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-26",
   "observability": { "enabled": true, "head_sampling_rate": 0.1 },
+  "ai": { "binding": "AI" },
+  "vars": {
+    "AI_PROVIDER": "cloudflare-workers-ai",
+    "AI_MODEL": "@cf/meta/llama-3.2-1b-instruct"
+  },
   "d1_databases": [
     {
       "binding": "DB",
