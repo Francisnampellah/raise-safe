@@ -179,3 +179,9 @@ authRoutes.post('/logout', requireSession, async (c) => {
   });
   return c.body(null, 204);
 });
+
+authRoutes.delete('/account', requireSession, async (c) => {
+  const deleted = await c.get('prisma').user.deleteMany({ where: { id: c.get('userId') } });
+  if (deleted.count !== 1) return c.json({ error: 'Account not found' }, 404);
+  return c.body(null, 204);
+});

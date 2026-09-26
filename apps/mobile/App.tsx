@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -37,6 +37,7 @@ export default function App() {
   const [childMessage, setChildMessage] = useState('');
   const [editingChild, setEditingChild] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingAccountDeletion, setConfirmingAccountDeletion] = useState(false);
 
   const loadActivityFeedback = async (childId: string, token: string) => {
     setFeedbackLoading(true);
@@ -230,6 +231,23 @@ export default function App() {
     setMessageDraft('');
     setConversationError('');
     setAuthMessage('You have been signed out.');
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!sessionToken) return;
+    if (!confirmingAccountDeletion) {
+      setConfirmingAccountDeletion(true);
+      setAuthMessage('Tap Delete my account again to permanently remove your account, children, guidance feedback, and conversations.');
+      return;
+    }
+    setChecking(true);
+    try {
+      await deleteAccount(sessionToken);
+      await clearSession();
+      setSessionToken(null); setParentEmail(null); setChildren([]); setSelectedChildId(null); setGuidance(null); setActivityFeedback([]); setMessages([]); setConfirmingAccountDeletion(false);
+      setAuthMessage('Your account and associated Raise Safe data have been deleted.');
+    } catch (error) { setAuthMessage(error instanceof Error ? error.message : 'Could not delete your account'); }
+    finally { setChecking(false); }
   };
 
   const selectChild = (child: Child) => {
@@ -468,6 +486,12 @@ export default function App() {
             <Pressable accessibilityRole="button" onPress={handleLogout}>
               <Text style={styles.secondaryAction}>Sign out</Text>
             </Pressable>
+            <View style={styles.accountPrivacy}>
+              <Text style={styles.safetyNote}>Privacy controls: deleting your account permanently removes your saved family data.</Text>
+              <Pressable accessibilityRole="button" disabled={checking} onPress={handleDeleteAccount}>
+                <Text style={styles.errorText}>{confirmingAccountDeletion ? 'Confirm: delete my account' : 'Delete my account'}</Text>
+              </Pressable>
+            </View>
           </>
         )}
         <Pressable accessibilityRole="button" onPress={handleCheckConnection} disabled={checking}>
@@ -723,6 +747,13 @@ const styles = StyleSheet.create({
   profileEditor: {
     gap: 8,
     marginTop: 4,
+  },
+  accountPrivacy: {
+    borderTopColor: '#D9E1DE',
+    borderTopWidth: 1,
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 12,
   },
   feedbackButton: {
     backgroundColor: '#FFFFFF',

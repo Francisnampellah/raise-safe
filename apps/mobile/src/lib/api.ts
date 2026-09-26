@@ -95,6 +95,14 @@ export async function logOut(token: string) {
   await fetch(`${API_URL}/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
 }
 
+export async function deleteAccount(token: string) {
+  const response = await fetch(`${API_URL}/v1/auth/account`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) {
+    const body = await response.json() as { error?: string };
+    throw new Error(body.error ?? 'Could not delete your account');
+  }
+}
+
 export async function getChildren(token: string) {
   const response = await fetch(`${API_URL}/v1/children`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await response.json() as { error?: string; children?: Child[] };
