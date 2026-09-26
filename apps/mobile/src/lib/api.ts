@@ -37,6 +37,7 @@ export type ActivityFeedback = {
   createdAt: string;
 };
 export type WeeklyCheckIn = { id: string; wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string };
+export type SupportRequest = { id: string; message: string; status: 'open' | 'delivery_pending'; createdAt: string };
 
 export type ConversationMessage = {
   id: string;
@@ -192,6 +193,22 @@ export async function createWeeklyCheckIn(token: string, childId: string, input:
   const body = await response.json() as { error?: string; checkIn?: WeeklyCheckIn };
   if (!response.ok || !body.checkIn) throw new Error(body.error ?? 'Could not save weekly check-in');
   return body.checkIn;
+}
+
+export async function getSupportRequests(token: string) {
+  const response = await fetch(`${API_URL}/v1/support`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: string; requests?: SupportRequest[] };
+  if (!response.ok || !body.requests) throw new Error(body.error ?? 'Could not load support requests');
+  return body.requests;
+}
+
+export async function createSupportRequest(token: string, message: string) {
+  const response = await fetch(`${API_URL}/v1/support`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }),
+  });
+  const body = await response.json() as { error?: string; request?: SupportRequest };
+  if (!response.ok || !body.request) throw new Error(body.error ?? 'Could not send your support request');
+  return body.request;
 }
 
 export async function getConversation(token: string, childId: string) {

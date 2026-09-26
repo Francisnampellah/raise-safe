@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { authRoutes } from './features/auth/routes';
 import { childrenRoutes } from './features/children/routes';
 import { conversationRoutes } from './features/conversation/routes';
+import { supportRoutes } from './features/support/routes';
 import { createPrismaClient, type DatabaseClient } from './lib/prisma';
 
 type Bindings = {
@@ -11,6 +12,7 @@ type Bindings = {
   AI_MODEL?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
+  SUPPORT_INBOX?: string;
   ENVIRONMENT?: 'development' | 'staging' | 'production';
 };
 
@@ -45,6 +47,7 @@ app.get('/v1/health', async (c) => {
 app.route('/v1/auth', authRoutes);
 app.route('/v1/children', childrenRoutes);
 app.route('/v1/children', conversationRoutes);
+app.route('/v1/support', supportRoutes);
 
 export default {
   fetch: app.fetch,

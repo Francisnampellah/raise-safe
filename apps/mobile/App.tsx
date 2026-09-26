@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, createWeeklyCheckIn, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, getWeeklyCheckIns, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance, type WeeklyCheckIn } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -44,6 +44,11 @@ export default function App() {
   const [weeklyNextStep, setWeeklyNextStep] = useState('');
   const [weeklyMessage, setWeeklyMessage] = useState('');
   const [safetyMode, setSafetyMode] = useState(false);
+  const [supportRequests, setSupportRequests] = useState<SupportRequest[]>([]);
+  const [supportMessage, setSupportMessage] = useState('');
+  const [supportNotice, setSupportNotice] = useState('');
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportSubmitting, setSupportSubmitting] = useState(false);
 
   const loadActivityFeedback = async (childId: string, token: string) => {
     setFeedbackLoading(true);
@@ -74,12 +79,17 @@ export default function App() {
     try { setCheckIns(await getWeeklyCheckIns(token, childId)); } catch { setWeeklyMessage('Could not load weekly check-ins.'); }
   };
 
+  const loadSupportRequests = async (token: string) => {
+    try { setSupportRequests(await getSupportRequests(token)); } catch { setSupportNotice('Could not load support request history.'); }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
     try {
       const savedChildren = await getChildren(savedSession.session.token);
       setChildren(savedChildren);
+      void loadSupportRequests(savedSession.session.token);
       setSelectedChildId(savedChildren[0]?.id ?? null);
       if (savedChildren[0]) {
         void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
@@ -348,6 +358,28 @@ export default function App() {
     await handleSendMessage(message);
   };
 
+  const handleSupportRequest = async () => {
+    if (!sessionToken) return;
+    const message = supportMessage.trim();
+    if (message.length < 10) {
+      setSupportNotice('Please share a little more detail so a person can help.');
+      return;
+    }
+    setSupportSubmitting(true);
+    setSupportNotice('');
+    try {
+      const request = await createSupportRequest(sessionToken, message);
+      setSupportRequests((current) => [request, ...current]);
+      setSupportMessage('');
+      setSupportOpen(false);
+      setSupportNotice(request.status === 'open' ? 'Your request was sent to the support team. They can reply to your account email.' : 'Your request was saved. The support notification is being retried.');
+    } catch (error) {
+      setSupportNotice(error instanceof Error ? error.message : 'Could not send your support request');
+    } finally {
+      setSupportSubmitting(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -386,6 +418,17 @@ export default function App() {
                 <Text style={styles.planStatus}>Raise Safe is not an emergency service. Open urgent guidance if you are worried someone could be harmed.</Text>
                 <Pressable accessibilityRole="button" onPress={() => setSafetyMode(true)} style={styles.safetyOpenButton}><Text style={styles.guidanceButtonText}>Get urgent guidance</Text></Pressable>
               </>}
+            </View>
+            <View style={styles.supportCard}>
+              <Text style={styles.childListTitle}>Talk to a human</Text>
+              <Text style={styles.planStatus}>Send a private request to the Raise Safe support team. They can reply to your account email.</Text>
+              {supportOpen ? <>
+                <TextInput accessibilityLabel="Support request" editable={!supportSubmitting} maxLength={1000} multiline onChangeText={setSupportMessage} placeholder="What would you like help with?" style={[styles.input, styles.reflectionInput]} value={supportMessage} />
+                <Pressable accessibilityRole="button" disabled={supportSubmitting} onPress={handleSupportRequest} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{supportSubmitting ? 'Sending…' : 'Send support request'}</Text></Pressable>
+                <Pressable accessibilityRole="button" disabled={supportSubmitting} onPress={() => setSupportOpen(false)}><Text style={styles.secondaryAction}>Cancel</Text></Pressable>
+              </> : <Pressable accessibilityRole="button" onPress={() => setSupportOpen(true)} style={styles.supportOpenButton}><Text style={styles.feedbackButtonText}>Write to support</Text></Pressable>}
+              {supportNotice ? <Text style={styles.planStatus}>{supportNotice}</Text> : null}
+              {supportRequests.slice(0, 2).map((request) => <View key={request.id} style={styles.historyItem}><Text style={styles.historyStatus}>{request.status === 'open' ? 'Sent to support' : 'Delivery pending'}</Text><Text numberOfLines={2} style={styles.planStatus}>{request.message}</Text></View>)}
             </View>
             <View style={styles.progressCard}>
               <View style={styles.progressHeader}>
@@ -796,6 +839,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderColor: '#A53737',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 10,
+  },
+  supportCard: {
+    backgroundColor: '#EEF3F1',
+    borderColor: '#B7C9C5',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    padding: 14,
+  },
+  supportOpenButton: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#537276',
     borderRadius: 10,
     borderWidth: 1,
     paddingVertical: 10,
