@@ -74,6 +74,23 @@ export async function logIn(email: string, password: string) {
   return body as AuthResult;
 }
 
+export async function requestSignInCode(email: string) {
+  const response = await fetch(`${API_URL}/v1/auth/request-code`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+  });
+  const body = await response.json() as { error?: string };
+  if (!response.ok) throw new Error(body.error ?? 'Could not send a sign-in code');
+}
+
+export async function verifySignInCode(email: string, code: string) {
+  const response = await fetch(`${API_URL}/v1/auth/verify-code`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }),
+  });
+  const body = await response.json() as { error?: string } & Partial<AuthResult>;
+  if (!response.ok || !body.user || !body.session) throw new Error(body.error ?? 'Could not verify your sign-in code');
+  return body as AuthResult;
+}
+
 export async function logOut(token: string) {
   await fetch(`${API_URL}/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
 }

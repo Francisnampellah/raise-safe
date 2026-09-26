@@ -1,14 +1,14 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logIn, logOut, sendConversationMessage, signUp, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logOut, requestSignInCode, sendConversationMessage, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
   const [connection, setConnection] = useState('API connection has not been checked.');
   const [checking, setChecking] = useState(false);
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [signInCode, setSignInCode] = useState('');
   const [authMessage, setAuthMessage] = useState('');
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [parentEmail, setParentEmail] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export default function App() {
   const [conversationSending, setConversationSending] = useState(false);
   const [conversationError, setConversationError] = useState('');
   const [restoringSession, setRestoringSession] = useState(true);
-  const [isLogin, setIsLogin] = useState(false);
+  const [awaitingCode, setAwaitingCode] = useState(false);
   const [childName, setChildName] = useState('');
   const [childAge, setChildAge] = useState('');
   const [childInterests, setChildInterests] = useState('');
@@ -103,11 +103,17 @@ export default function App() {
   const handleAuthentication = async () => {
     setChecking(true);
     try {
-      const result = isLogin ? await logIn(email, password) : await signUp(email, password);
+      if (!awaitingCode) {
+        await requestSignInCode(email);
+        setAwaitingCode(true);
+        setAuthMessage('Check your email for a six-digit code. It expires in 10 minutes.');
+        return;
+      }
+      const result = await verifySignInCode(email, signInCode);
       await saveSession(result);
       await restoreAuthenticatedSession(result);
-      setPassword('');
-      setAuthMessage(isLogin ? `Welcome back, ${result.user.email}.` : `Account created for ${result.user.email}.`);
+      setSignInCode('');
+      setAuthMessage(`Welcome, ${result.user.email}.`);
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : 'Could not create account');
     } finally {
@@ -279,13 +285,11 @@ export default function App() {
         {restoringSession ? <Text style={styles.connection}>Restoring your secure session…</Text> : !sessionToken ? (
           <>
             <TextInput accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address" onChangeText={setEmail} placeholder="Your email" style={styles.input} value={email} />
-            <TextInput accessibilityLabel="Password" onChangeText={setPassword} placeholder="Password (10+ characters)" secureTextEntry style={styles.input} value={password} />
+            {awaitingCode ? <TextInput accessibilityLabel="Six-digit sign-in code" keyboardType="number-pad" maxLength={6} onChangeText={setSignInCode} placeholder="Six-digit code" style={styles.input} value={signInCode} /> : null}
             <Pressable accessibilityRole="button" style={styles.button} onPress={handleAuthentication} disabled={checking}>
-              <Text style={styles.buttonText}>{checking ? 'Connecting…' : isLogin ? 'Sign in' : 'Create account'}</Text>
+              <Text style={styles.buttonText}>{checking ? 'Connecting…' : awaitingCode ? 'Verify code' : 'Email me a sign-in code'}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setIsLogin((current) => !current)}>
-              <Text style={styles.secondaryAction}>{isLogin ? 'Need an account? Create one' : 'Already have an account? Sign in'}</Text>
-            </Pressable>
+            {awaitingCode ? <Pressable accessibilityRole="button" onPress={() => { setAwaitingCode(false); setSignInCode(''); setAuthMessage(''); }}><Text style={styles.secondaryAction}>Use a different email</Text></Pressable> : null}
             {authMessage ? <Text style={styles.connection}>{authMessage}</Text> : null}
           </>
         ) : (

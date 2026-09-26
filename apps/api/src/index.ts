@@ -9,6 +9,8 @@ type Bindings = {
   AI: Ai;
   AI_PROVIDER?: string;
   AI_MODEL?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
   ENVIRONMENT?: 'development' | 'staging' | 'production';
 };
 
