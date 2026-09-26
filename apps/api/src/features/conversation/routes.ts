@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
 import { coachResponder, createConfiguredProvider } from './responder';
+import { createSafetyEscalationReply, isUrgentSafetyConcern } from '../safety/escalation';
 
 const childIdSchema = z.object({ id: z.string().uuid() });
 const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
@@ -50,8 +51,13 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
   const latestFeedback = await db.activityFeedback.findFirst({
     where: { userId, childId }, orderBy: { createdAt: 'desc' }, select: { status: true, note: true },
   });
-  const provider = createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL }, c.env.AI);
-  const reply = await coachResponder.reply(message, { ...child, ...(latestFeedback ? { latestFeedback } : {}) }, provider);
+  const reply = isUrgentSafetyConcern(message)
+    ? createSafetyEscalationReply()
+    : await coachResponder.reply(
+      message,
+      { ...child, ...(latestFeedback ? { latestFeedback } : {}) },
+      createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL }, c.env.AI),
+    );
   const parentMessage = await db.conversationMessage.create({
     data: { id: crypto.randomUUID(), conversationId: conversation.id, role: 'parent', content: message, createdAt: now },
     select: { id: true, role: true, content: true, source: true, why: true, createdAt: true },

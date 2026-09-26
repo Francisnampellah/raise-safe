@@ -43,6 +43,7 @@ export default function App() {
   const [weeklyChallenge, setWeeklyChallenge] = useState('');
   const [weeklyNextStep, setWeeklyNextStep] = useState('');
   const [weeklyMessage, setWeeklyMessage] = useState('');
+  const [safetyMode, setSafetyMode] = useState(false);
 
   const loadActivityFeedback = async (childId: string, token: string) => {
     setFeedbackLoading(true);
@@ -331,6 +332,9 @@ export default function App() {
     try {
       const newMessages = await sendConversationMessage(sessionToken, activeChild.id, message);
       setMessages((current) => [...current, ...newMessages]);
+      if (newMessages.some((newMessage) => newMessage.role === 'coach' && newMessage.source === 'Safety escalation protocol')) {
+        setSafetyMode(true);
+      }
       setMessageDraft('');
     } catch (error) {
       setConversationError(error instanceof Error ? error.message : 'Could not send your message');
@@ -372,6 +376,17 @@ export default function App() {
           <>
             <Text style={styles.stepTitle}>Welcome, {parentEmail}</Text>
             <Text style={styles.stepBody}>Create a child profile to start a focused, personalized raising plan.</Text>
+            <View style={styles.safetyCard}>
+              <Text style={styles.childListTitle}>Urgent safety help</Text>
+              {safetyMode ? <>
+                <Text style={styles.safetyUrgentText}>If anyone may be in immediate danger, call your local emergency number now or go to the nearest emergency department.</Text>
+                <Text style={styles.planStatus}>If it is safe, stay with the person and contact a trusted nearby adult or qualified professional. Do not wait for Raise Safe to respond.</Text>
+                <Pressable accessibilityRole="button" onPress={() => setSafetyMode(false)} style={styles.safetyDismissButton}><Text style={styles.feedbackButtonText}>I understand</Text></Pressable>
+              </> : <>
+                <Text style={styles.planStatus}>Raise Safe is not an emergency service. Open urgent guidance if you are worried someone could be harmed.</Text>
+                <Pressable accessibilityRole="button" onPress={() => setSafetyMode(true)} style={styles.safetyOpenButton}><Text style={styles.guidanceButtonText}>Get urgent guidance</Text></Pressable>
+              </>}
+            </View>
             <View style={styles.progressCard}>
               <View style={styles.progressHeader}>
                 <Text style={styles.childListTitle}>Onboarding status</Text>
@@ -756,6 +771,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 8,
+  },
+  safetyCard: {
+    backgroundColor: '#FFF0ED',
+    borderColor: '#E3A39A',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    padding: 14,
+  },
+  safetyUrgentText: {
+    color: '#8A2925',
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 21,
+  },
+  safetyOpenButton: {
+    alignItems: 'center',
+    backgroundColor: '#A53737',
+    borderRadius: 10,
+    paddingVertical: 11,
+  },
+  safetyDismissButton: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#A53737',
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 10,
   },
   errorText: {
     color: '#A53737',
