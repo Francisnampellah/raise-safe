@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, createWeeklyCheckIn, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, getWeeklyCheckIns, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance, type WeeklyCheckIn } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 export default function App() {
@@ -38,6 +38,11 @@ export default function App() {
   const [editingChild, setEditingChild] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingAccountDeletion, setConfirmingAccountDeletion] = useState(false);
+  const [checkIns, setCheckIns] = useState<WeeklyCheckIn[]>([]);
+  const [weeklyWins, setWeeklyWins] = useState('');
+  const [weeklyChallenge, setWeeklyChallenge] = useState('');
+  const [weeklyNextStep, setWeeklyNextStep] = useState('');
+  const [weeklyMessage, setWeeklyMessage] = useState('');
 
   const loadActivityFeedback = async (childId: string, token: string) => {
     setFeedbackLoading(true);
@@ -64,6 +69,10 @@ export default function App() {
     }
   };
 
+  const loadCheckIns = async (childId: string, token: string) => {
+    try { setCheckIns(await getWeeklyCheckIns(token, childId)); } catch { setWeeklyMessage('Could not load weekly check-ins.'); }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
@@ -74,6 +83,7 @@ export default function App() {
       if (savedChildren[0]) {
         void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
         void loadConversation(savedChildren[0].id, savedSession.session.token);
+        void loadCheckIns(savedChildren[0].id, savedSession.session.token);
       }
     } catch {
       await clearSession();
@@ -207,6 +217,16 @@ export default function App() {
     finally { setChecking(false); }
   };
 
+  const handleWeeklyCheckIn = async () => {
+    if (!sessionToken || !activeChild) return;
+    const input = { ...(weeklyWins.trim() ? { wins: weeklyWins.trim() } : {}), ...(weeklyChallenge.trim() ? { challenge: weeklyChallenge.trim() } : {}), ...(weeklyNextStep.trim() ? { nextStep: weeklyNextStep.trim() } : {}) };
+    if (Object.keys(input).length === 0) { setWeeklyMessage('Add at least one reflection before saving.'); return; }
+    setChecking(true);
+    try { const checkIn = await createWeeklyCheckIn(sessionToken, activeChild.id, input); setCheckIns((current) => [checkIn, ...current]); setWeeklyWins(''); setWeeklyChallenge(''); setWeeklyNextStep(''); setWeeklyMessage('Weekly reflection saved.'); }
+    catch (error) { setWeeklyMessage(error instanceof Error ? error.message : 'Could not save weekly check-in'); }
+    finally { setChecking(false); }
+  };
+
   const activeChild = children.find((child) => child.id === selectedChildId) ?? children[0];
   const progressSteps = [
     { label: 'Account created', complete: true },
@@ -262,6 +282,7 @@ export default function App() {
     setConversationError('');
     if (sessionToken) void loadActivityFeedback(child.id, sessionToken);
     if (sessionToken) void loadConversation(child.id, sessionToken);
+    if (sessionToken) void loadCheckIns(child.id, sessionToken);
   };
 
   const handleLoadGuidance = async () => {
@@ -424,6 +445,18 @@ export default function App() {
                   <Text style={styles.guidanceButtonText}>{conversationSending ? 'Thinking…' : 'Send message'}</Text>
                 </Pressable>
                 <Text style={styles.safetyNote}>Raise Safe offers practical coaching, not diagnosis or emergency support. For urgent safety concerns, contact local emergency or qualified professional services.</Text>
+              </View>
+            ) : null}
+            {activeChild ? (
+              <View style={styles.guidanceCard}>
+                <Text style={styles.childListTitle}>Weekly check-in for {activeChild.name}</Text>
+                <Text style={styles.planStatus}>Capture what you noticed this week. These reflections stay private to your account.</Text>
+                <TextInput accessibilityLabel="Weekly wins" maxLength={500} multiline onChangeText={setWeeklyWins} placeholder="What went well?" style={[styles.input, styles.reflectionInput]} value={weeklyWins} />
+                <TextInput accessibilityLabel="Weekly challenge" maxLength={500} multiline onChangeText={setWeeklyChallenge} placeholder="What felt hard?" style={[styles.input, styles.reflectionInput]} value={weeklyChallenge} />
+                <TextInput accessibilityLabel="Weekly next step" maxLength={500} multiline onChangeText={setWeeklyNextStep} placeholder="One small next step" style={[styles.input, styles.reflectionInput]} value={weeklyNextStep} />
+                <Pressable accessibilityRole="button" disabled={checking} onPress={handleWeeklyCheckIn} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{checking ? 'Saving…' : 'Save weekly check-in'}</Text></Pressable>
+                {weeklyMessage ? <Text style={styles.planStatus}>{weeklyMessage}</Text> : null}
+                {checkIns.slice(0, 2).map((checkIn) => <View key={checkIn.id} style={styles.historyItem}>{checkIn.wins ? <Text style={styles.planStatus}>Win: {checkIn.wins}</Text> : null}{checkIn.challenge ? <Text style={styles.planStatus}>Challenge: {checkIn.challenge}</Text> : null}{checkIn.nextStep ? <Text style={styles.planStatus}>Next: {checkIn.nextStep}</Text> : null}</View>)}
               </View>
             ) : null}
             {activeChild ? (

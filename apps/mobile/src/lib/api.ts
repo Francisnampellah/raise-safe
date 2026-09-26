@@ -36,6 +36,7 @@ export type ActivityFeedback = {
   note: string | null;
   createdAt: string;
 };
+export type WeeklyCheckIn = { id: string; wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string };
 
 export type ConversationMessage = {
   id: string;
@@ -177,6 +178,20 @@ export async function createActivityFeedback(token: string, childId: string, inp
   const body = await response.json() as { error?: string; feedback?: ActivityFeedback };
   if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not save activity feedback');
   return body.feedback;
+}
+
+export async function getWeeklyCheckIns(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/check-ins`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: string; checkIns?: WeeklyCheckIn[] };
+  if (!response.ok || !body.checkIns) throw new Error(body.error ?? 'Could not load weekly check-ins');
+  return body.checkIns;
+}
+
+export async function createWeeklyCheckIn(token: string, childId: string, input: { wins?: string; challenge?: string; nextStep?: string }) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/check-ins`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+  const body = await response.json() as { error?: string; checkIn?: WeeklyCheckIn };
+  if (!response.ok || !body.checkIn) throw new Error(body.error ?? 'Could not save weekly check-in');
+  return body.checkIn;
 }
 
 export async function getConversation(token: string, childId: string) {

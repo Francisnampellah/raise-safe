@@ -21,6 +21,11 @@ const childUpdateSchema = z.object({
   challenges: z.string().trim().max(500).nullable().optional(),
   goals: z.string().trim().max(500).nullable().optional(),
 }).refine((value) => Object.keys(value).length > 0, 'Provide at least one profile field to update.');
+const checkInSchema = z.object({
+  wins: z.string().trim().max(500).optional(),
+  challenge: z.string().trim().max(500).optional(),
+  nextStep: z.string().trim().max(500).optional(),
+}).refine((value) => Boolean(value.wins || value.challenge || value.nextStep), 'Add at least one reflection.');
 
 export const childrenRoutes = new Hono<{ Bindings: { DB: D1Database }; Variables: { userId: string; prisma: DatabaseClient } }>();
 childrenRoutes.use('*', requireSession);
@@ -72,6 +77,26 @@ childrenRoutes.post('/:id/activity-feedback', zValidator('param', childIdSchema)
     select: { id: true, status: true, note: true, createdAt: true },
   });
   return c.json({ feedback }, 201);
+});
+
+childrenRoutes.get('/:id/check-ins', zValidator('param', childIdSchema), async (c) => {
+  const { id: childId } = c.req.valid('param');
+  const userId = c.get('userId');
+  const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { id: true } });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+  const { results } = await c.env.DB.prepare('SELECT id, wins, challenge, next_step AS nextStep, created_at AS createdAt FROM weekly_check_ins WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 12').bind(childId, userId).all();
+  return c.json({ checkIns: results });
+});
+
+childrenRoutes.post('/:id/check-ins', zValidator('param', childIdSchema), zValidator('json', checkInSchema), async (c) => {
+  const { id: childId } = c.req.valid('param');
+  const userId = c.get('userId');
+  const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { id: true } });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+  const input = c.req.valid('json');
+  const checkIn = { id: crypto.randomUUID(), wins: input.wins || null, challenge: input.challenge || null, nextStep: input.nextStep || null, createdAt: new Date().toISOString() };
+  await c.env.DB.prepare('INSERT INTO weekly_check_ins (id, user_id, child_id, wins, challenge, next_step, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(checkIn.id, userId, childId, checkIn.wins, checkIn.challenge, checkIn.nextStep, checkIn.createdAt).run();
+  return c.json({ checkIn }, 201);
 });
 
 childrenRoutes.patch('/:id', zValidator('param', childIdSchema), zValidator('json', childUpdateSchema), async (c) => {
