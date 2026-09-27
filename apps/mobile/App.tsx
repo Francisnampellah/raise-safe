@@ -528,6 +528,12 @@ export default function App() {
               {supportNotice ? <Text style={styles.planStatus}>{supportNotice}</Text> : null}
               {supportRequests.slice(0, 2).map((request) => <View key={request.id} style={styles.historyItem}><Text style={styles.historyStatus}>{request.status === 'open' ? 'Sent to support' : 'Delivery pending'}</Text><Text numberOfLines={2} style={styles.planStatus}>{request.message}</Text></View>)}
             </View>
+            <View style={styles.privacyCard}>
+              <Text style={styles.childListTitle}>Your privacy and app boundaries</Text>
+              <Text style={styles.planStatus}>Raise Safe stores the child profiles, reflections, support requests, and memories you choose to save so they are available on your devices.</Text>
+              <Text style={styles.planStatus}>Coaching is not diagnosis, monitoring, crisis care, or a replacement for a qualified professional. Urgent safety concerns should go to local emergency or professional services.</Text>
+              <Text style={styles.planStatus}>You can permanently delete your account and saved family data below at any time.</Text>
+            </View>
             </> : null}
             {activeTab === 'home' ? <>
             <View style={styles.progressCard}>
@@ -1049,6 +1055,14 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     paddingVertical: 10,
+  },
+  privacyCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D9E1DE',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
+    padding: 14,
   },
   reminderCard: {
     backgroundColor: '#FFFFFF',

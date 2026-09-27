@@ -26,6 +26,11 @@ type Variables = {
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
+app.onError((error, c) => {
+  console.error('request.failed', { name: error instanceof Error ? error.name : 'unknown' });
+  return c.json({ error: 'Something went wrong. Please try again.' }, 500);
+});
+
 app.use('*', async (c, next) => {
   const prisma = createPrismaClient(c.env.DB);
   c.set('prisma', prisma);
