@@ -747,7 +747,7 @@ export default function App() {
         <Text style={styles.connection}>{connection}</Text>
         <Text style={styles.support}>Talk to a human is always available.</Text>
             <View style={styles.tabBar}>
-              {([['home', 'Home'], ['chat', 'Chat'], ['checkin', 'Check-in'], ['plan', 'Plan'], ['progress', 'Progress'], ['profile', 'Profile']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="button" onPress={() => setActiveTab(tab)} style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}><Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text></Pressable>)}
+              {([['home', 'Home'], ['chat', 'Chat'], ['checkin', 'Check-in'], ['plan', 'Plan'], ['progress', 'Progress'], ['profile', 'Profile']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: activeTab === tab }} onPress={() => setActiveTab(tab)} style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}><Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text></Pressable>)}
             </View>
       </View>
       </ScrollView>
@@ -1341,14 +1341,16 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    flexWrap: 'wrap',
+    gap: 4,
+    justifyContent: 'space-between',
     marginTop: 18,
     padding: 6,
   },
   tabItem: {
     alignItems: 'center',
     borderRadius: 11,
-    flex: 1,
+    flexBasis: '31%',
     paddingHorizontal: 4,
     paddingVertical: 10,
   },
