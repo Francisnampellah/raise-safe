@@ -1,8 +1,20 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, logOut, requestSignInCode, sendConversationMessage, updateChild, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn, type WeeklyReminderPreference } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
+
+type AppTab = 'home' | 'chat' | 'checkin' | 'plan' | 'profile';
+const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+function WizardProgress({ step }: { step: number }) {
+  return (
+    <View style={styles.wizardProgress}>
+      {[1, 2, 3].map((item) => <View key={item} style={[styles.wizardDot, item <= step && styles.wizardDotActive]} />)}
+      <Text style={styles.wizardLabel}>Step {step} of 3</Text>
+    </View>
+  );
+}
 
 export default function App() {
   const [connection, setConnection] = useState('API connection has not been checked.');
@@ -49,6 +61,12 @@ export default function App() {
   const [supportNotice, setSupportNotice] = useState('');
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportSubmitting, setSupportSubmitting] = useState(false);
+  const [reminderPreference, setReminderPreference] = useState<WeeklyReminderPreference | null>(null);
+  const [reminderNotice, setReminderNotice] = useState('');
+  const [reminderSaving, setReminderSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [childFormStep, setChildFormStep] = useState(1);
+  const [weeklyFormStep, setWeeklyFormStep] = useState(1);
 
   const loadActivityFeedback = async (childId: string, token: string) => {
     setFeedbackLoading(true);
@@ -83,6 +101,10 @@ export default function App() {
     try { setSupportRequests(await getSupportRequests(token)); } catch { setSupportNotice('Could not load support request history.'); }
   };
 
+  const loadReminderPreference = async (token: string) => {
+    try { setReminderPreference(await getWeeklyReminderPreference(token)); } catch { setReminderNotice('Could not load weekly reminder settings.'); }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
@@ -90,7 +112,9 @@ export default function App() {
       const savedChildren = await getChildren(savedSession.session.token);
       setChildren(savedChildren);
       void loadSupportRequests(savedSession.session.token);
+      void loadReminderPreference(savedSession.session.token);
       setSelectedChildId(savedChildren[0]?.id ?? null);
+      setActiveTab('home');
       if (savedChildren[0]) {
         void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
         void loadConversation(savedChildren[0].id, savedSession.session.token);
@@ -185,6 +209,7 @@ export default function App() {
       setChildInterests('');
       setChildChallenges('');
       setChildGoals('');
+      setChildFormStep(1);
       setChildMessage(`${child.name}'s raising plan is ready. Their profile is saved for personalized coaching.`);
     } catch (error) {
       setChildMessage(error instanceof Error ? error.message : 'Could not save child profile');
@@ -197,7 +222,7 @@ export default function App() {
     if (!activeChild) return;
     setChildName(activeChild.name); setChildAge(activeChild.age?.toString() ?? '');
     setChildInterests(activeChild.interests ?? ''); setChildChallenges(activeChild.challenges ?? ''); setChildGoals(activeChild.goals ?? '');
-    setChildMessage(''); setConfirmingDelete(false); setEditingChild(true);
+    setChildMessage(''); setConfirmingDelete(false); setChildFormStep(1); setEditingChild(true);
   };
 
   const handleUpdateChild = async () => {
@@ -210,7 +235,7 @@ export default function App() {
     try {
       const child = await updateChild(sessionToken, activeChild.id, { name: childName.trim(), age, interests: childInterests.trim() || null, challenges: childChallenges.trim() || null, goals: childGoals.trim() || null });
       setChildren((current) => current.map((item) => item.id === child.id ? child : item));
-      setEditingChild(false); setChildMessage(`${child.name}'s profile has been updated.`);
+      setEditingChild(false); setChildFormStep(1); setChildMessage(`${child.name}'s profile has been updated.`);
     } catch (error) { setChildMessage(error instanceof Error ? error.message : 'Could not update child profile'); }
     finally { setChecking(false); }
   };
@@ -233,7 +258,7 @@ export default function App() {
     const input = { ...(weeklyWins.trim() ? { wins: weeklyWins.trim() } : {}), ...(weeklyChallenge.trim() ? { challenge: weeklyChallenge.trim() } : {}), ...(weeklyNextStep.trim() ? { nextStep: weeklyNextStep.trim() } : {}) };
     if (Object.keys(input).length === 0) { setWeeklyMessage('Add at least one reflection before saving.'); return; }
     setChecking(true);
-    try { const checkIn = await createWeeklyCheckIn(sessionToken, activeChild.id, input); setCheckIns((current) => [checkIn, ...current]); setWeeklyWins(''); setWeeklyChallenge(''); setWeeklyNextStep(''); setWeeklyMessage('Weekly reflection saved.'); }
+    try { const checkIn = await createWeeklyCheckIn(sessionToken, activeChild.id, input); setCheckIns((current) => [checkIn, ...current]); setWeeklyWins(''); setWeeklyChallenge(''); setWeeklyNextStep(''); setWeeklyFormStep(1); setWeeklyMessage('Weekly reflection saved.'); }
     catch (error) { setWeeklyMessage(error instanceof Error ? error.message : 'Could not save weekly check-in'); }
     finally { setChecking(false); }
   };
@@ -380,6 +405,21 @@ export default function App() {
     }
   };
 
+  const saveReminderPreference = async (next: Omit<WeeklyReminderPreference, 'lastSentAt'>) => {
+    if (!sessionToken) return;
+    setReminderSaving(true);
+    setReminderNotice('');
+    try {
+      const preference = await updateWeeklyReminderPreference(sessionToken, { ...next, timezone: deviceTimeZone() });
+      setReminderPreference(preference);
+      setReminderNotice(preference.enabled ? 'Weekly reminder is on.' : 'Weekly reminder is off.');
+    } catch (error) {
+      setReminderNotice(error instanceof Error ? error.message : 'Could not save weekly reminder settings.');
+    } finally {
+      setReminderSaving(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -406,8 +446,17 @@ export default function App() {
           </>
         ) : (
           <>
-            <Text style={styles.stepTitle}>Welcome, {parentEmail}</Text>
-            <Text style={styles.stepBody}>Create a child profile to start a focused, personalized raising plan.</Text>
+            <View style={styles.appHeader}>
+              <View>
+                <Text style={styles.eyebrow}>RAISE SAFE</Text>
+                <Text style={styles.stepTitle}>Welcome back</Text>
+                <Text style={styles.stepBody}>{parentEmail}</Text>
+              </View>
+              <View style={styles.headerMark}><Text style={styles.headerMarkText}>R</Text></View>
+            </View>
+            {activeTab === 'home' ? <>
+            <Text style={styles.screenTitle}>Today, one small step</Text>
+            <Text style={styles.screenBody}>A calm place to notice what matters and choose what comes next.</Text>
             <View style={styles.safetyCard}>
               <Text style={styles.childListTitle}>Urgent safety help</Text>
               {safetyMode ? <>
@@ -419,6 +468,8 @@ export default function App() {
                 <Pressable accessibilityRole="button" onPress={() => setSafetyMode(true)} style={styles.safetyOpenButton}><Text style={styles.guidanceButtonText}>Get urgent guidance</Text></Pressable>
               </>}
             </View>
+            </> : null}
+            {activeTab === 'profile' ? <>
             <View style={styles.supportCard}>
               <Text style={styles.childListTitle}>Talk to a human</Text>
               <Text style={styles.planStatus}>Send a private request to the Raise Safe support team. They can reply to your account email.</Text>
@@ -430,6 +481,8 @@ export default function App() {
               {supportNotice ? <Text style={styles.planStatus}>{supportNotice}</Text> : null}
               {supportRequests.slice(0, 2).map((request) => <View key={request.id} style={styles.historyItem}><Text style={styles.historyStatus}>{request.status === 'open' ? 'Sent to support' : 'Delivery pending'}</Text><Text numberOfLines={2} style={styles.planStatus}>{request.message}</Text></View>)}
             </View>
+            </> : null}
+            {activeTab === 'home' ? <>
             <View style={styles.progressCard}>
               <View style={styles.progressHeader}>
                 <Text style={styles.childListTitle}>Onboarding status</Text>
@@ -441,7 +494,9 @@ export default function App() {
                 </Text>
               ))}
             </View>
+            </> : null}
             {activeChild ? (
+            activeTab === 'home' || activeTab === 'profile' ? <>
               <View style={styles.childList}>
                 <Text style={styles.childListTitle}>{activeChild.name}'s plan</Text>
                 <Text style={styles.planStatus}>{activeChild.goals || activeChild.challenges ? 'Profile complete — ready for tailored coaching.' : 'Profile saved — add a goal or challenge to personalize coaching.'}</Text>
@@ -450,12 +505,21 @@ export default function App() {
                   <Pressable accessibilityRole="button" onPress={handleDeleteChild} style={styles.feedbackButton}><Text style={styles.errorText}>{confirmingDelete ? 'Confirm delete' : 'Delete profile'}</Text></Pressable>
                 </View>
                 {editingChild ? <View style={styles.profileEditor}>
+                  <WizardProgress step={childFormStep} />
+                  {childFormStep === 1 ? <>
                   <TextInput accessibilityLabel="Child name" onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} />
                   <TextInput accessibilityLabel="Child age" keyboardType="number-pad" onChangeText={setChildAge} placeholder="Age (optional)" style={styles.input} value={childAge} />
+                  </> : null}
+                  {childFormStep === 2 ? <>
                   <TextInput accessibilityLabel="Child interests" onChangeText={setChildInterests} placeholder="Interests (optional)" style={styles.input} value={childInterests} />
                   <TextInput accessibilityLabel="Child challenges" onChangeText={setChildChallenges} placeholder="Challenges (optional)" style={styles.input} value={childChallenges} />
                   <TextInput accessibilityLabel="Child goals" onChangeText={setChildGoals} placeholder="Goals (optional)" style={styles.input} value={childGoals} />
-                  <Pressable accessibilityRole="button" disabled={checking} onPress={handleUpdateChild} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{checking ? 'Saving…' : 'Save profile'}</Text></Pressable>
+                  </> : null}
+                  {childFormStep === 3 ? <View style={styles.confirmationBox}><Text style={styles.childListTitle}>Confirm profile</Text><Text style={styles.planStatus}>{childName || 'Your child'}{childAge ? `, age ${childAge}` : ''}</Text><Text style={styles.planStatus}>{childInterests || 'No interests added yet.'}</Text><Text style={styles.planStatus}>{childGoals || childChallenges || 'No goals or challenges added yet.'}</Text></View> : null}
+                  <View style={styles.wizardActions}>
+                    {childFormStep > 1 ? <Pressable accessibilityRole="button" onPress={() => setChildFormStep((step) => step - 1)} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Back</Text></Pressable> : null}
+                    {childFormStep < 3 ? <Pressable accessibilityRole="button" onPress={() => setChildFormStep((step) => step + 1)} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>Continue</Text></Pressable> : <Pressable accessibilityRole="button" disabled={checking} onPress={handleUpdateChild} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{checking ? 'Saving…' : 'Save profile'}</Text></Pressable>}
+                  </View>
                 </View> : null}
                 {childMessage ? <Text style={styles.planStatus}>{childMessage}</Text> : null}
                 {children.length > 1 ? (
@@ -469,8 +533,9 @@ export default function App() {
                   </View>
                 ) : null}
               </View>
-            ) : <Text style={styles.sectionTitle}>Start your first raising plan</Text>}
-            {activeChild ? (
+            </> : null
+            ) : activeTab === 'home' ? <Text style={styles.sectionTitle}>Start your first raising plan</Text> : null}
+            {activeChild && activeTab === 'chat' ? (
               <View style={styles.chatCard}>
                 <Text style={styles.childListTitle}>Chat with Raise Safe about {activeChild.name}</Text>
                 <Text style={styles.planStatus}>Ask for a small next step. Suggestions use only the saved profile, daily guidance, and your latest activity feedback.</Text>
@@ -505,19 +570,39 @@ export default function App() {
                 <Text style={styles.safetyNote}>Raise Safe offers practical coaching, not diagnosis or emergency support. For urgent safety concerns, contact local emergency or qualified professional services.</Text>
               </View>
             ) : null}
-            {activeChild ? (
+            {activeChild && activeTab === 'checkin' ? (
               <View style={styles.guidanceCard}>
                 <Text style={styles.childListTitle}>Weekly check-in for {activeChild.name}</Text>
                 <Text style={styles.planStatus}>Capture what you noticed this week. These reflections stay private to your account.</Text>
-                <TextInput accessibilityLabel="Weekly wins" maxLength={500} multiline onChangeText={setWeeklyWins} placeholder="What went well?" style={[styles.input, styles.reflectionInput]} value={weeklyWins} />
-                <TextInput accessibilityLabel="Weekly challenge" maxLength={500} multiline onChangeText={setWeeklyChallenge} placeholder="What felt hard?" style={[styles.input, styles.reflectionInput]} value={weeklyChallenge} />
-                <TextInput accessibilityLabel="Weekly next step" maxLength={500} multiline onChangeText={setWeeklyNextStep} placeholder="One small next step" style={[styles.input, styles.reflectionInput]} value={weeklyNextStep} />
-                <Pressable accessibilityRole="button" disabled={checking} onPress={handleWeeklyCheckIn} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{checking ? 'Saving…' : 'Save weekly check-in'}</Text></Pressable>
+                <View style={styles.reminderCard}>
+                  <Text style={styles.guidanceLabel}>WEEKLY EMAIL REMINDER</Text>
+                  <Text style={styles.planStatus}>Get one private reminder at your chosen time. It is off by default.</Text>
+                  {reminderPreference ? <>
+                    <Pressable accessibilityRole="button" disabled={reminderSaving} onPress={() => void saveReminderPreference({ ...reminderPreference, enabled: !reminderPreference.enabled })} style={reminderPreference.enabled ? styles.reminderOnButton : styles.reminderOffButton}>
+                      <Text style={reminderPreference.enabled ? styles.guidanceButtonText : styles.feedbackButtonText}>{reminderPreference.enabled ? 'Reminder on — tap to turn off' : 'Turn on weekly reminder'}</Text>
+                    </Pressable>
+                    {reminderPreference.enabled ? <View style={styles.reminderOptions}>
+                      <Text style={styles.pickerLabel}>Day</Text>
+                      <View style={styles.dayPicker}>{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, weekday) => <Pressable key={day} accessibilityRole="button" disabled={reminderSaving} onPress={() => void saveReminderPreference({ ...reminderPreference, weekday })} style={[styles.dayButton, reminderPreference.weekday === weekday && styles.dayButtonActive]}><Text style={reminderPreference.weekday === weekday ? styles.dayButtonTextActive : styles.dayButtonText}>{day}</Text></Pressable>)}</View>
+                      <Text style={styles.pickerLabel}>Time</Text>
+                      <View style={styles.feedbackActions}>{[{ label: '8 AM', hour: 8 }, { label: '1 PM', hour: 13 }, { label: '6 PM', hour: 18 }].map(({ label, hour }) => <Pressable key={hour} accessibilityRole="button" disabled={reminderSaving} onPress={() => void saveReminderPreference({ ...reminderPreference, hour })} style={[styles.feedbackButton, reminderPreference.hour === hour && styles.dayButtonActive]}><Text style={reminderPreference.hour === hour ? styles.dayButtonTextActive : styles.feedbackButtonText}>{label}</Text></Pressable>)}</View>
+                    </View> : null}
+                  </> : <Text style={styles.planStatus}>Loading reminder settings…</Text>}
+                  {reminderNotice ? <Text style={styles.planStatus}>{reminderNotice}</Text> : null}
+                </View>
+                <WizardProgress step={weeklyFormStep} />
+                {weeklyFormStep === 1 ? <TextInput accessibilityLabel="Weekly wins" maxLength={500} multiline onChangeText={setWeeklyWins} placeholder="What went well?" style={[styles.input, styles.reflectionInput]} value={weeklyWins} /> : null}
+                {weeklyFormStep === 2 ? <><TextInput accessibilityLabel="Weekly challenge" maxLength={500} multiline onChangeText={setWeeklyChallenge} placeholder="What felt hard?" style={[styles.input, styles.reflectionInput]} value={weeklyChallenge} /><TextInput accessibilityLabel="Weekly next step" maxLength={500} multiline onChangeText={setWeeklyNextStep} placeholder="One small next step" style={[styles.input, styles.reflectionInput]} value={weeklyNextStep} /></> : null}
+                {weeklyFormStep === 3 ? <View style={styles.confirmationBox}><Text style={styles.childListTitle}>Ready to save?</Text><Text style={styles.planStatus}>{weeklyWins || 'No win added.'}</Text><Text style={styles.planStatus}>{weeklyChallenge || 'No challenge added.'}</Text><Text style={styles.planStatus}>{weeklyNextStep || 'No next step added.'}</Text></View> : null}
+                <View style={styles.wizardActions}>
+                  {weeklyFormStep > 1 ? <Pressable accessibilityRole="button" onPress={() => setWeeklyFormStep((step) => step - 1)} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Back</Text></Pressable> : null}
+                  {weeklyFormStep < 3 ? <Pressable accessibilityRole="button" onPress={() => setWeeklyFormStep((step) => step + 1)} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>Continue</Text></Pressable> : <Pressable accessibilityRole="button" disabled={checking} onPress={handleWeeklyCheckIn} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{checking ? 'Saving…' : 'Save reflection'}</Text></Pressable>}
+                </View>
                 {weeklyMessage ? <Text style={styles.planStatus}>{weeklyMessage}</Text> : null}
                 {checkIns.slice(0, 2).map((checkIn) => <View key={checkIn.id} style={styles.historyItem}>{checkIn.wins ? <Text style={styles.planStatus}>Win: {checkIn.wins}</Text> : null}{checkIn.challenge ? <Text style={styles.planStatus}>Challenge: {checkIn.challenge}</Text> : null}{checkIn.nextStep ? <Text style={styles.planStatus}>Next: {checkIn.nextStep}</Text> : null}</View>)}
               </View>
             ) : null}
-            {activeChild ? (
+            {activeChild && activeTab === 'plan' ? (
               <View style={styles.guidanceCard}>
                 <Text style={styles.childListTitle}>Today’s guidance for {activeChild.name}</Text>
                 {guidanceLoading ? <Text style={styles.planStatus}>Creating a practical plan from {activeChild.name}'s profile…</Text> : null}
@@ -565,14 +650,13 @@ export default function App() {
                 </Pressable>
               </View>
             ) : null}
-            <TextInput accessibilityLabel="Child name" autoCapitalize="words" maxLength={80} onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} />
-            <TextInput accessibilityLabel="Child age" keyboardType="number-pad" maxLength={2} onChangeText={setChildAge} placeholder="Age (optional)" style={styles.input} value={childAge} />
-            <TextInput accessibilityLabel="Child interests" maxLength={500} multiline onChangeText={setChildInterests} placeholder="What do they enjoy? (optional)" style={[styles.input, styles.multilineInput]} value={childInterests} />
-            <TextInput accessibilityLabel="Child challenges" maxLength={500} multiline onChangeText={setChildChallenges} placeholder="A current challenge (optional)" style={[styles.input, styles.multilineInput]} value={childChallenges} />
-            <TextInput accessibilityLabel="Child goals" maxLength={500} multiline onChangeText={setChildGoals} placeholder="What would you like support with? (optional)" style={[styles.input, styles.multilineInput]} value={childGoals} />
-            <Pressable accessibilityRole="button" style={styles.button} onPress={handleCreateChild} disabled={checking || !childName.trim()}>
-              <Text style={styles.buttonText}>{checking ? 'Saving…' : 'Create raising plan'}</Text>
-            </Pressable>
+            {activeTab === 'home' && !activeChild ? <View style={styles.profileEditor}>
+              <WizardProgress step={childFormStep} />
+              {childFormStep === 1 ? <><TextInput accessibilityLabel="Child name" autoCapitalize="words" maxLength={80} onChangeText={setChildName} placeholder="Child's name" style={styles.input} value={childName} /><TextInput accessibilityLabel="Child age" keyboardType="number-pad" maxLength={2} onChangeText={setChildAge} placeholder="Age (optional)" style={styles.input} value={childAge} /></> : null}
+              {childFormStep === 2 ? <><TextInput accessibilityLabel="Child interests" maxLength={500} multiline onChangeText={setChildInterests} placeholder="What do they enjoy? (optional)" style={[styles.input, styles.multilineInput]} value={childInterests} /><TextInput accessibilityLabel="Child challenges" maxLength={500} multiline onChangeText={setChildChallenges} placeholder="A current challenge (optional)" style={[styles.input, styles.multilineInput]} value={childChallenges} /><TextInput accessibilityLabel="Child goals" maxLength={500} multiline onChangeText={setChildGoals} placeholder="What would you like support with? (optional)" style={[styles.input, styles.multilineInput]} value={childGoals} /></> : null}
+              {childFormStep === 3 ? <View style={styles.confirmationBox}><Text style={styles.childListTitle}>Confirm {childName || 'child'}'s plan</Text><Text style={styles.planStatus}>{childAge ? `Age ${childAge}` : 'Age not added'}</Text><Text style={styles.planStatus}>{childGoals || childChallenges || 'No goals or challenges added yet.'}</Text></View> : null}
+              <View style={styles.wizardActions}>{childFormStep > 1 ? <Pressable accessibilityRole="button" onPress={() => setChildFormStep((step) => step - 1)} style={styles.feedbackButton}><Text style={styles.feedbackButtonText}>Back</Text></Pressable> : null}{childFormStep < 3 ? <Pressable accessibilityRole="button" disabled={childFormStep === 1 && !childName.trim()} onPress={() => setChildFormStep((step) => step + 1)} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>Continue</Text></Pressable> : <Pressable accessibilityRole="button" style={styles.button} onPress={handleCreateChild} disabled={checking}><Text style={styles.buttonText}>{checking ? 'Saving…' : 'Create raising plan'}</Text></Pressable>}</View>
+            </View> : null}
             {childMessage ? <Text style={styles.connection}>{childMessage}</Text> : null}
             <Pressable accessibilityRole="button" onPress={handleLogout}>
               <Text style={styles.secondaryAction}>Sign out</Text>
@@ -590,6 +674,9 @@ export default function App() {
         </Pressable>
         <Text style={styles.connection}>{connection}</Text>
         <Text style={styles.support}>Talk to a human is always available.</Text>
+            <View style={styles.tabBar}>
+              {([['home', 'Home'], ['chat', 'Chat'], ['checkin', 'Check-in'], ['plan', 'Plan'], ['profile', 'Profile']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="button" onPress={() => setActiveTab(tab)} style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}><Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text></Pressable>)}
+            </View>
       </View>
       </ScrollView>
       <StatusBar style="dark" />
@@ -608,6 +695,38 @@ const styles = StyleSheet.create({
   content: {
     justifyContent: 'center',
     paddingTop: 28,
+  },
+  appHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  headerMark: {
+    alignItems: 'center',
+    backgroundColor: '#DDECE7',
+    borderRadius: 18,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  headerMarkText: {
+    color: '#234E52',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  screenTitle: {
+    color: '#16383B',
+    fontSize: 26,
+    fontWeight: '700',
+    lineHeight: 32,
+  },
+  screenBody: {
+    color: '#4A5F61',
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 16,
+    marginTop: 6,
   },
   mark: {
     width: 52,
@@ -859,6 +978,57 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
   },
+  reminderCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#B7D8E8',
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+    padding: 12,
+  },
+  reminderOnButton: {
+    alignItems: 'center',
+    backgroundColor: '#234E52',
+    borderRadius: 9,
+    paddingVertical: 10,
+  },
+  reminderOffButton: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#537276',
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingVertical: 10,
+  },
+  reminderOptions: {
+    gap: 7,
+  },
+  dayPicker: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  dayButton: {
+    borderColor: '#537276',
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+  },
+  dayButtonActive: {
+    backgroundColor: '#234E52',
+    borderColor: '#234E52',
+  },
+  dayButtonText: {
+    color: '#234E52',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  dayButtonTextActive: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   errorText: {
     color: '#A53737',
     fontSize: 13,
@@ -882,6 +1052,40 @@ const styles = StyleSheet.create({
   profileEditor: {
     gap: 8,
     marginTop: 4,
+  },
+  confirmationBox: {
+    backgroundColor: '#F7F4EE',
+    borderColor: '#B7C9C5',
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 5,
+    padding: 12,
+  },
+  wizardProgress: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 4,
+  },
+  wizardDot: {
+    backgroundColor: '#D9E1DE',
+    borderRadius: 4,
+    height: 8,
+    width: 28,
+  },
+  wizardDotActive: {
+    backgroundColor: '#234E52',
+  },
+  wizardLabel: {
+    color: '#537276',
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 4,
+  },
+  wizardActions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
   },
   accountPrivacy: {
     borderTopColor: '#D9E1DE',
@@ -1008,5 +1212,33 @@ const styles = StyleSheet.create({
   chatInput: {
     minHeight: 82,
     textAlignVertical: 'top',
+  },
+  tabBar: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D9E1DE',
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginTop: 18,
+    padding: 6,
+  },
+  tabItem: {
+    alignItems: 'center',
+    borderRadius: 11,
+    flex: 1,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
+  },
+  tabItemActive: {
+    backgroundColor: '#DDECE7',
+  },
+  tabLabel: {
+    color: '#758684',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tabLabelActive: {
+    color: '#234E52',
   },
 });

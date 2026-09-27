@@ -38,6 +38,7 @@ export type ActivityFeedback = {
 };
 export type WeeklyCheckIn = { id: string; wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string };
 export type SupportRequest = { id: string; message: string; status: 'open' | 'delivery_pending'; createdAt: string };
+export type WeeklyReminderPreference = { enabled: boolean; weekday: number; hour: number; timezone: string; lastSentAt: string | null };
 
 export type ConversationMessage = {
   id: string;
@@ -193,6 +194,22 @@ export async function createWeeklyCheckIn(token: string, childId: string, input:
   const body = await response.json() as { error?: string; checkIn?: WeeklyCheckIn };
   if (!response.ok || !body.checkIn) throw new Error(body.error ?? 'Could not save weekly check-in');
   return body.checkIn;
+}
+
+export async function getWeeklyReminderPreference(token: string) {
+  const response = await fetch(`${API_URL}/v1/reminders/weekly`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: string; preference?: WeeklyReminderPreference };
+  if (!response.ok || !body.preference) throw new Error(body.error ?? 'Could not load reminder preferences');
+  return body.preference;
+}
+
+export async function updateWeeklyReminderPreference(token: string, preference: Omit<WeeklyReminderPreference, 'lastSentAt'>) {
+  const response = await fetch(`${API_URL}/v1/reminders/weekly`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(preference),
+  });
+  const body = await response.json() as { error?: string; preference?: WeeklyReminderPreference };
+  if (!response.ok || !body.preference) throw new Error(body.error ?? 'Could not save reminder preferences');
+  return body.preference;
 }
 
 export async function getSupportRequests(token: string) {

@@ -3,6 +3,8 @@ import { authRoutes } from './features/auth/routes';
 import { childrenRoutes } from './features/children/routes';
 import { conversationRoutes } from './features/conversation/routes';
 import { supportRoutes } from './features/support/routes';
+import { reminderRoutes } from './features/reminders/routes';
+import { sendWeeklyCheckInReminders } from './features/reminders/weekly';
 import { createPrismaClient, type DatabaseClient } from './lib/prisma';
 
 type Bindings = {
@@ -48,10 +50,11 @@ app.route('/v1/auth', authRoutes);
 app.route('/v1/children', childrenRoutes);
 app.route('/v1/children', conversationRoutes);
 app.route('/v1/support', supportRoutes);
+app.route('/v1/reminders', reminderRoutes);
 
 export default {
   fetch: app.fetch,
-  async scheduled(_controller: ScheduledController, _env: Bindings, _ctx: ExecutionContext) {
-    // Week 2: enqueue due weekly check-ins. Keep this handler idempotent.
+  async scheduled(_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+    ctx.waitUntil(sendWeeklyCheckInReminders(env));
   },
 } satisfies ExportedHandler<Bindings>;
