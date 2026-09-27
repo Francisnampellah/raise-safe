@@ -39,6 +39,7 @@ export type ActivityFeedback = {
 export type WeeklyCheckIn = { id: string; wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string };
 export type SupportRequest = { id: string; message: string; status: 'open' | 'delivery_pending'; createdAt: string };
 export type WeeklyReminderPreference = { enabled: boolean; weekday: number; hour: number; timezone: string; lastSentAt: string | null };
+export type ChildMemory = { id: string; category: 'preference' | 'strength' | 'routine' | 'strategy'; note: string; createdAt: string };
 
 export type ConversationMessage = {
   id: string;
@@ -150,6 +151,28 @@ export async function deleteChild(token: string, childId: string) {
   if (!response.ok) {
     const body = await response.json() as { error?: string };
     throw new Error(body.error ?? 'Could not delete child profile');
+  }
+}
+
+export async function getChildMemories(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/memories`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: string; memories?: ChildMemory[] };
+  if (!response.ok || !body.memories) throw new Error(body.error ?? 'Could not load memories');
+  return body.memories;
+}
+
+export async function createChildMemory(token: string, childId: string, input: Pick<ChildMemory, 'category' | 'note'>) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/memories`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+  const body = await response.json() as { error?: string; memory?: ChildMemory };
+  if (!response.ok || !body.memory) throw new Error(body.error ?? 'Could not save memory');
+  return body.memory;
+}
+
+export async function deleteChildMemory(token: string, childId: string, memoryId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/memories/${memoryId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) {
+    const body = await response.json() as { error?: string };
+    throw new Error(body.error ?? 'Could not delete memory');
   }
 }
 

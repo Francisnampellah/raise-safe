@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, getActivityFeedback, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn, type WeeklyReminderPreference } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory, getActivityFeedback, getChildMemories, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn, type WeeklyReminderPreference } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
 type AppTab = 'home' | 'chat' | 'checkin' | 'plan' | 'profile';
@@ -64,6 +64,11 @@ export default function App() {
   const [reminderPreference, setReminderPreference] = useState<WeeklyReminderPreference | null>(null);
   const [reminderNotice, setReminderNotice] = useState('');
   const [reminderSaving, setReminderSaving] = useState(false);
+  const [memories, setMemories] = useState<ChildMemory[]>([]);
+  const [memoryNote, setMemoryNote] = useState('');
+  const [memoryCategory, setMemoryCategory] = useState<ChildMemory['category']>('preference');
+  const [memoryNotice, setMemoryNotice] = useState('');
+  const [memorySaving, setMemorySaving] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [childFormStep, setChildFormStep] = useState(1);
   const [weeklyFormStep, setWeeklyFormStep] = useState(1);
@@ -105,6 +110,10 @@ export default function App() {
     try { setReminderPreference(await getWeeklyReminderPreference(token)); } catch { setReminderNotice('Could not load weekly reminder settings.'); }
   };
 
+  const loadMemories = async (childId: string, token: string) => {
+    try { setMemories(await getChildMemories(token, childId)); } catch { setMemoryNotice('Could not load saved memories.'); }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
@@ -119,6 +128,7 @@ export default function App() {
         void loadActivityFeedback(savedChildren[0].id, savedSession.session.token);
         void loadConversation(savedChildren[0].id, savedSession.session.token);
         void loadCheckIns(savedChildren[0].id, savedSession.session.token);
+        void loadMemories(savedChildren[0].id, savedSession.session.token);
       }
     } catch {
       await clearSession();
@@ -319,6 +329,7 @@ export default function App() {
     if (sessionToken) void loadActivityFeedback(child.id, sessionToken);
     if (sessionToken) void loadConversation(child.id, sessionToken);
     if (sessionToken) void loadCheckIns(child.id, sessionToken);
+    if (sessionToken) void loadMemories(child.id, sessionToken);
   };
 
   const handleLoadGuidance = async () => {
@@ -418,6 +429,28 @@ export default function App() {
     } finally {
       setReminderSaving(false);
     }
+  };
+
+  const handleSaveMemory = async () => {
+    if (!sessionToken || !activeChild) return;
+    const note = memoryNote.trim();
+    if (!note) { setMemoryNotice('Write one thing you would like to remember.'); return; }
+    setMemorySaving(true);
+    setMemoryNotice('');
+    try {
+      const memory = await createChildMemory(sessionToken, activeChild.id, { category: memoryCategory, note });
+      setMemories((current) => [memory, ...current]);
+      setMemoryNote('');
+    } catch (error) { setMemoryNotice(error instanceof Error ? error.message : 'Could not save memory'); }
+    finally { setMemorySaving(false); }
+  };
+
+  const handleDeleteMemory = async (memoryId: string) => {
+    if (!sessionToken || !activeChild) return;
+    try {
+      await deleteChildMemory(sessionToken, activeChild.id, memoryId);
+      setMemories((current) => current.filter((memory) => memory.id !== memoryId));
+    } catch (error) { setMemoryNotice(error instanceof Error ? error.message : 'Could not delete memory'); }
   };
 
   return (
@@ -535,6 +568,15 @@ export default function App() {
               </View>
             </> : null
             ) : activeTab === 'home' ? <Text style={styles.sectionTitle}>Start your first raising plan</Text> : null}
+            {activeChild && activeTab === 'profile' ? <View style={styles.memoryCard}>
+              <Text style={styles.childListTitle}>Things to remember about {activeChild.name}</Text>
+              <Text style={styles.planStatus}>Keep small preferences, strengths, routines, and strategies that work. These stay private to your account.</Text>
+              <View style={styles.memoryCategories}>{(['preference', 'strength', 'routine', 'strategy'] as const).map((category) => <Pressable key={category} accessibilityRole="button" disabled={memorySaving} onPress={() => setMemoryCategory(category)} style={[styles.memoryCategoryButton, memoryCategory === category && styles.dayButtonActive]}><Text style={memoryCategory === category ? styles.dayButtonTextActive : styles.dayButtonText}>{category}</Text></Pressable>)}</View>
+              <TextInput accessibilityLabel="Memory note" editable={!memorySaving} maxLength={500} multiline onChangeText={setMemoryNote} placeholder="For example: A five-minute drawing break helps after school." style={[styles.input, styles.reflectionInput]} value={memoryNote} />
+              <Pressable accessibilityRole="button" disabled={memorySaving} onPress={handleSaveMemory} style={styles.guidanceButton}><Text style={styles.guidanceButtonText}>{memorySaving ? 'Saving…' : 'Save memory'}</Text></Pressable>
+              {memoryNotice ? <Text style={styles.planStatus}>{memoryNotice}</Text> : null}
+              {memories.length === 0 ? <Text style={styles.planStatus}>No memories saved yet.</Text> : memories.map((memory) => <View key={memory.id} style={styles.historyItem}><Text style={styles.historyStatus}>{memory.category}</Text><Text style={styles.planStatus}>{memory.note}</Text><Pressable accessibilityRole="button" onPress={() => void handleDeleteMemory(memory.id)}><Text style={styles.errorText}>Delete</Text></Pressable></View>)}
+            </View> : null}
             {activeChild && activeTab === 'chat' ? (
               <View style={styles.chatCard}>
                 <Text style={styles.childListTitle}>Chat with Raise Safe about {activeChild.name}</Text>
@@ -1028,6 +1070,26 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
+  },
+  memoryCard: {
+    backgroundColor: '#F3F0FF',
+    borderColor: '#C9BEE8',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 9,
+    padding: 14,
+  },
+  memoryCategories: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  memoryCategoryButton: {
+    borderColor: '#537276',
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
   },
   errorText: {
     color: '#A53737',
