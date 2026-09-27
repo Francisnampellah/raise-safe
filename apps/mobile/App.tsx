@@ -1,10 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { API_URL, checkApiHealth, createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory, getActivityFeedback, getChildMemories, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn, type WeeklyReminderPreference } from './src/lib/api';
+import { API_URL, checkApiHealth, createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory, getActivityFeedback, getChildMemories, getChildProgress, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns, getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode, type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage, type DailyGuidance, type SupportRequest, type WeeklyCheckIn, type WeeklyReminderPreference } from './src/lib/api';
 import { clearSession, loadSession, saveSession } from './src/features/auth/session';
 
-type AppTab = 'home' | 'chat' | 'checkin' | 'plan' | 'profile';
+type AppTab = 'home' | 'chat' | 'checkin' | 'plan' | 'progress' | 'profile';
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 function WizardProgress({ step }: { step: number }) {
@@ -69,6 +69,9 @@ export default function App() {
   const [memoryCategory, setMemoryCategory] = useState<ChildMemory['category']>('preference');
   const [memoryNotice, setMemoryNotice] = useState('');
   const [memorySaving, setMemorySaving] = useState(false);
+  const [progress, setProgress] = useState<ChildProgress | null>(null);
+  const [progressLoading, setProgressLoading] = useState(false);
+  const [progressError, setProgressError] = useState('');
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [childFormStep, setChildFormStep] = useState(1);
   const [weeklyFormStep, setWeeklyFormStep] = useState(1);
@@ -114,6 +117,14 @@ export default function App() {
     try { setMemories(await getChildMemories(token, childId)); } catch { setMemoryNotice('Could not load saved memories.'); }
   };
 
+  const loadProgress = async (childId: string, token: string) => {
+    setProgressLoading(true);
+    setProgressError('');
+    try { setProgress(await getChildProgress(token, childId)); }
+    catch (error) { setProgressError(error instanceof Error ? error.message : 'Could not load progress'); }
+    finally { setProgressLoading(false); }
+  };
+
   const restoreAuthenticatedSession = async (savedSession: AuthResult) => {
     setSessionToken(savedSession.session.token);
     setParentEmail(savedSession.user.email);
@@ -129,6 +140,7 @@ export default function App() {
         void loadConversation(savedChildren[0].id, savedSession.session.token);
         void loadCheckIns(savedChildren[0].id, savedSession.session.token);
         void loadMemories(savedChildren[0].id, savedSession.session.token);
+        void loadProgress(savedChildren[0].id, savedSession.session.token);
       }
     } catch {
       await clearSession();
@@ -268,7 +280,7 @@ export default function App() {
     const input = { ...(weeklyWins.trim() ? { wins: weeklyWins.trim() } : {}), ...(weeklyChallenge.trim() ? { challenge: weeklyChallenge.trim() } : {}), ...(weeklyNextStep.trim() ? { nextStep: weeklyNextStep.trim() } : {}) };
     if (Object.keys(input).length === 0) { setWeeklyMessage('Add at least one reflection before saving.'); return; }
     setChecking(true);
-    try { const checkIn = await createWeeklyCheckIn(sessionToken, activeChild.id, input); setCheckIns((current) => [checkIn, ...current]); setWeeklyWins(''); setWeeklyChallenge(''); setWeeklyNextStep(''); setWeeklyFormStep(1); setWeeklyMessage('Weekly reflection saved.'); }
+    try { const checkIn = await createWeeklyCheckIn(sessionToken, activeChild.id, input); setCheckIns((current) => [checkIn, ...current]); void loadProgress(activeChild.id, sessionToken); setWeeklyWins(''); setWeeklyChallenge(''); setWeeklyNextStep(''); setWeeklyFormStep(1); setWeeklyMessage('Weekly reflection saved.'); }
     catch (error) { setWeeklyMessage(error instanceof Error ? error.message : 'Could not save weekly check-in'); }
     finally { setChecking(false); }
   };
@@ -330,6 +342,7 @@ export default function App() {
     if (sessionToken) void loadConversation(child.id, sessionToken);
     if (sessionToken) void loadCheckIns(child.id, sessionToken);
     if (sessionToken) void loadMemories(child.id, sessionToken);
+    if (sessionToken) void loadProgress(child.id, sessionToken);
   };
 
   const handleLoadGuidance = async () => {
@@ -353,6 +366,7 @@ export default function App() {
     try {
       const feedback = await createActivityFeedback(sessionToken, activeChild.id, { status, ...(note ? { note } : {}) });
       setActivityFeedback((current) => [feedback, ...current]);
+      void loadProgress(activeChild.id, sessionToken);
       setFeedbackNote('');
     } catch (error) {
       setFeedbackError(error instanceof Error ? error.message : 'Could not save activity feedback');
@@ -577,6 +591,22 @@ export default function App() {
               {memoryNotice ? <Text style={styles.planStatus}>{memoryNotice}</Text> : null}
               {memories.length === 0 ? <Text style={styles.planStatus}>No memories saved yet.</Text> : memories.map((memory) => <View key={memory.id} style={styles.historyItem}><Text style={styles.historyStatus}>{memory.category}</Text><Text style={styles.planStatus}>{memory.note}</Text><Pressable accessibilityRole="button" onPress={() => void handleDeleteMemory(memory.id)}><Text style={styles.errorText}>Delete</Text></Pressable></View>)}
             </View> : null}
+            {activeChild && activeTab === 'progress' ? <View style={styles.progressDashboard}>
+              <Text style={styles.childListTitle}>{activeChild.name}'s progress</Text>
+              <Text style={styles.planStatus}>A private summary of what you have noticed — not a score or diagnosis.</Text>
+              {progressLoading ? <Text style={styles.planStatus}>Loading progress…</Text> : null}
+              {progressError ? <Text style={styles.errorText}>{progressError}</Text> : null}
+              {progress ? <>
+                <View style={styles.progressMetrics}>
+                  <View style={styles.metric}><Text style={styles.metricNumber}>{progress.completedActivities}</Text><Text style={styles.metricLabel}>activities completed</Text></View>
+                  <View style={styles.metric}><Text style={styles.metricNumber}>{progress.helpfulActivities}</Text><Text style={styles.metricLabel}>marked helpful</Text></View>
+                  <View style={styles.metric}><Text style={styles.metricNumber}>{progress.weeklyCheckIns}</Text><Text style={styles.metricLabel}>weekly check-ins</Text></View>
+                  <View style={styles.metric}><Text style={styles.metricNumber}>{progress.savedMemories}</Text><Text style={styles.metricLabel}>things remembered</Text></View>
+                </View>
+                {progress.latestCheckIn ? <View style={styles.historyItem}><Text style={styles.historyStatus}>Latest reflection</Text>{progress.latestCheckIn.wins ? <Text style={styles.planStatus}>Win: {progress.latestCheckIn.wins}</Text> : null}{progress.latestCheckIn.challenge ? <Text style={styles.planStatus}>Challenge: {progress.latestCheckIn.challenge}</Text> : null}{progress.latestCheckIn.nextStep ? <Text style={styles.planStatus}>Next step: {progress.latestCheckIn.nextStep}</Text> : null}</View> : <Text style={styles.planStatus}>Save a weekly check-in to begin noticing patterns over time.</Text>}
+                <Pressable accessibilityRole="button" disabled={progressLoading} onPress={() => sessionToken && void loadProgress(activeChild.id, sessionToken)} style={styles.supportOpenButton}><Text style={styles.feedbackButtonText}>Refresh progress</Text></Pressable>
+              </> : null}
+            </View> : null}
             {activeChild && activeTab === 'chat' ? (
               <View style={styles.chatCard}>
                 <Text style={styles.childListTitle}>Chat with Raise Safe about {activeChild.name}</Text>
@@ -717,7 +747,7 @@ export default function App() {
         <Text style={styles.connection}>{connection}</Text>
         <Text style={styles.support}>Talk to a human is always available.</Text>
             <View style={styles.tabBar}>
-              {([['home', 'Home'], ['chat', 'Chat'], ['checkin', 'Check-in'], ['plan', 'Plan'], ['profile', 'Profile']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="button" onPress={() => setActiveTab(tab)} style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}><Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text></Pressable>)}
+              {([['home', 'Home'], ['chat', 'Chat'], ['checkin', 'Check-in'], ['plan', 'Plan'], ['progress', 'Progress'], ['profile', 'Profile']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="button" onPress={() => setActiveTab(tab)} style={[styles.tabItem, activeTab === tab && styles.tabItemActive]}><Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>{label}</Text></Pressable>)}
             </View>
       </View>
       </ScrollView>
@@ -1090,6 +1120,36 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 9,
     paddingVertical: 7,
+  },
+  progressDashboard: {
+    backgroundColor: '#F2F7E8',
+    borderColor: '#B9CCA0',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+    padding: 14,
+  },
+  progressMetrics: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  metric: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 9,
+    flexGrow: 1,
+    minWidth: '45%',
+    padding: 10,
+  },
+  metricNumber: {
+    color: '#234E52',
+    fontSize: 22,
+    fontWeight: '700',
+  },
+  metricLabel: {
+    color: '#4A5F61',
+    fontSize: 12,
+    lineHeight: 16,
   },
   errorText: {
     color: '#A53737',

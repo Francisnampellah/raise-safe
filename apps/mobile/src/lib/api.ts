@@ -40,6 +40,7 @@ export type WeeklyCheckIn = { id: string; wins: string | null; challenge: string
 export type SupportRequest = { id: string; message: string; status: 'open' | 'delivery_pending'; createdAt: string };
 export type WeeklyReminderPreference = { enabled: boolean; weekday: number; hour: number; timezone: string; lastSentAt: string | null };
 export type ChildMemory = { id: string; category: 'preference' | 'strength' | 'routine' | 'strategy'; note: string; createdAt: string };
+export type ChildProgress = { activityUpdates: number; completedActivities: number; helpfulActivities: number; weeklyCheckIns: number; savedMemories: number; latestCheckIn: { wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string } | null };
 
 export type ConversationMessage = {
   id: string;
@@ -192,6 +193,13 @@ export async function getActivityFeedback(token: string, childId: string) {
   const body = await response.json() as { error?: string; feedback?: ActivityFeedback[] };
   if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not load activity feedback');
   return body.feedback;
+}
+
+export async function getChildProgress(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/progress`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: string; progress?: ChildProgress };
+  if (!response.ok || !body.progress) throw new Error(body.error ?? 'Could not load progress');
+  return body.progress;
 }
 
 export async function createActivityFeedback(token: string, childId: string, input: { status: ActivityFeedbackStatus; note?: string }) {

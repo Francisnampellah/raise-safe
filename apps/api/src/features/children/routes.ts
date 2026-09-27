@@ -88,6 +88,29 @@ childrenRoutes.get('/:id/check-ins', zValidator('param', childIdSchema), async (
   return c.json({ checkIns: results });
 });
 
+childrenRoutes.get('/:id/progress', zValidator('param', childIdSchema), async (c) => {
+  const { id: childId } = c.req.valid('param');
+  const userId = c.get('userId');
+  const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { id: true } });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+
+  const [feedback, checkIns, memories, latestCheckIn] = await Promise.all([
+    c.get('prisma').activityFeedback.findMany({ where: { childId, userId }, select: { status: true } }),
+    c.env.DB.prepare('SELECT COUNT(*) AS count FROM weekly_check_ins WHERE child_id = ? AND user_id = ?').bind(childId, userId).first<{ count: number }>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS count FROM child_memories WHERE child_id = ? AND user_id = ?').bind(childId, userId).first<{ count: number }>(),
+    c.env.DB.prepare('SELECT wins, challenge, next_step AS nextStep, created_at AS createdAt FROM weekly_check_ins WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1').bind(childId, userId).first<{ wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string }>(),
+  ]);
+  const statusCount = (status: string) => feedback.filter((item) => item.status === status).length;
+  return c.json({ progress: {
+    activityUpdates: feedback.length,
+    completedActivities: statusCount('completed'),
+    helpfulActivities: statusCount('helpful'),
+    weeklyCheckIns: checkIns?.count ?? 0,
+    savedMemories: memories?.count ?? 0,
+    latestCheckIn: latestCheckIn ?? null,
+  } });
+});
+
 childrenRoutes.post('/:id/check-ins', zValidator('param', childIdSchema), zValidator('json', checkInSchema), async (c) => {
   const { id: childId } = c.req.valid('param');
   const userId = c.get('userId');
