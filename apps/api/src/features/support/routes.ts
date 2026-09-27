@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
+import { sendTransactionalEmail } from '../../services/email.service';
 
 const supportRequestSchema = z.object({
   message: z.string().trim().min(10, 'Please include a little more detail so a person can help.').max(1_000),
@@ -19,19 +20,8 @@ async function notifySupportInbox(
   parentEmail: string,
   env: SupportContext['Bindings'],
 ) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !env.SUPPORT_INBOX) return false;
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [env.SUPPORT_INBOX],
-      reply_to: parentEmail,
-      subject: 'New Raise Safe support request',
-      text: `A parent requested human support. Reply directly to ${parentEmail}.\n\nRequest:\n${request.message}\n\nRequest ID: ${request.id}`,
-    }),
-  });
-  return response.ok;
+  if (!env.SUPPORT_INBOX) return false;
+  return sendTransactionalEmail(env, { to: env.SUPPORT_INBOX, replyTo: parentEmail, subject: 'New Raise Safe support request', text: `A parent requested human support. Reply directly to ${parentEmail}.\n\nRequest:\n${request.message}\n\nRequest ID: ${request.id}` });
 }
 
 export const supportRoutes = new Hono<SupportContext>();

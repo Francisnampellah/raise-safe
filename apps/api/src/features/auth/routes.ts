@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { hashPassword, hashToken, verifyPassword } from './password';
 import { requireSession } from './session';
 import type { DatabaseClient } from '../../lib/prisma';
+import { sendTransactionalEmail } from '../../services/email.service';
 
 const credentialsSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
@@ -30,13 +31,7 @@ const matches = (actual: string, expected: string) => {
 };
 
 async function sendCodeEmail(email: string, code: string, env: { RESEND_API_KEY?: string; EMAIL_FROM?: string }) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to: [email], subject: 'Your Raise Safe sign-in code', text: `Your Raise Safe sign-in code is ${code}. It expires in 10 minutes. Do not share this code.` }),
-  });
-  return response.ok;
+  return sendTransactionalEmail(env, { to: email, subject: 'Your Raise Safe sign-in code', text: `Your Raise Safe sign-in code is ${code}. It expires in 10 minutes. Do not share this code.` });
 }
 
 const issueSession = async (db: DatabaseClient, userId: string) => {

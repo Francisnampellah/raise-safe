@@ -1,5 +1,6 @@
 type ReminderPreference = { userId: string; email: string; weekday: number; hour: number; timezone: string; lastSentAt: string | null };
 type ReminderEnv = { DB: D1Database; RESEND_API_KEY?: string; EMAIL_FROM?: string };
+import { sendTransactionalEmail } from '../../services/email.service';
 
 const weekdayIndex: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
@@ -19,18 +20,7 @@ function isDue(lastSentAt: string | null, now: Date) {
 }
 
 async function sendReminder(email: string, env: ReminderEnv) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return false;
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [email],
-      subject: 'Your weekly Raise Safe check-in',
-      text: 'Take a moment to notice one win, one challenge, and one small next step for the week ahead. Open Raise Safe to save your private weekly check-in.',
-    }),
-  });
-  return response.ok;
+  return sendTransactionalEmail(env, { to: email, subject: 'Your weekly Raise Safe check-in', text: 'Take a moment to notice one win, one challenge, and one small next step for the week ahead. Open Raise Safe to save your private weekly check-in.' });
 }
 
 export async function sendWeeklyCheckInReminders(env: ReminderEnv, now = new Date()) {
