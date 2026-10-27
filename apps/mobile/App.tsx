@@ -33,7 +33,7 @@ function Root() {
   }
 
   if (s.wizardMode) {
-    return (<><WizardScreen s={s} /><Sheets s={s} /><StatusBar style="dark" /></>);
+    return (<><WizardScreen s={s} /><Sheets s={s} /><StatusBar style="light" /></>);
   }
 
   const supportOpen = s.tab === 'you' && s.youView === 'support';

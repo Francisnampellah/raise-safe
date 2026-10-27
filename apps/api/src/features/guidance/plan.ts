@@ -1,6 +1,7 @@
 export type GuidanceProfile = {
   name: string;
   age: number | null;
+  gender?: string | null;
   interests: string | null;
   challenges: string | null;
   goals: string | null;

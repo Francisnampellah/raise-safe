@@ -41,6 +41,7 @@ model Child {
   userId     String   @map("user_id")
   name       String
   age        Int?
+  gender     String?
   interests  String?
   challenges String?
   goals      String?
@@ -90,6 +91,7 @@ model ConversationMessage {
   content        String
   source         String?
   why            String?
+  attachments    String?
   createdAt      DateTime     @map("created_at")
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 

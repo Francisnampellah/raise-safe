@@ -39,6 +39,7 @@ export type ChildMinAggregateOutputType = {
   userId: string | null
   name: string | null
   age: number | null
+  gender: string | null
   interests: string | null
   challenges: string | null
   goals: string | null
@@ -50,6 +51,7 @@ export type ChildMaxAggregateOutputType = {
   userId: string | null
   name: string | null
   age: number | null
+  gender: string | null
   interests: string | null
   challenges: string | null
   goals: string | null
@@ -61,6 +63,7 @@ export type ChildCountAggregateOutputType = {
   userId: number
   name: number
   age: number
+  gender: number
   interests: number
   challenges: number
   goals: number
@@ -82,6 +85,7 @@ export type ChildMinAggregateInputType = {
   userId?: true
   name?: true
   age?: true
+  gender?: true
   interests?: true
   challenges?: true
   goals?: true
@@ -93,6 +97,7 @@ export type ChildMaxAggregateInputType = {
   userId?: true
   name?: true
   age?: true
+  gender?: true
   interests?: true
   challenges?: true
   goals?: true
@@ -104,6 +109,7 @@ export type ChildCountAggregateInputType = {
   userId?: true
   name?: true
   age?: true
+  gender?: true
   interests?: true
   challenges?: true
   goals?: true
@@ -202,6 +208,7 @@ export type ChildGroupByOutputType = {
   userId: string
   name: string
   age: number | null
+  gender: string | null
   interests: string | null
   challenges: string | null
   goals: string | null
@@ -236,6 +243,7 @@ export type ChildWhereInput = {
   userId?: Prisma.StringFilter<"Child"> | string
   name?: Prisma.StringFilter<"Child"> | string
   age?: Prisma.IntNullableFilter<"Child"> | number | null
+  gender?: Prisma.StringNullableFilter<"Child"> | string | null
   interests?: Prisma.StringNullableFilter<"Child"> | string | null
   challenges?: Prisma.StringNullableFilter<"Child"> | string | null
   goals?: Prisma.StringNullableFilter<"Child"> | string | null
@@ -250,6 +258,7 @@ export type ChildOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   age?: Prisma.SortOrderInput | Prisma.SortOrder
+  gender?: Prisma.SortOrderInput | Prisma.SortOrder
   interests?: Prisma.SortOrderInput | Prisma.SortOrder
   challenges?: Prisma.SortOrderInput | Prisma.SortOrder
   goals?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -267,6 +276,7 @@ export type ChildWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.StringFilter<"Child"> | string
   name?: Prisma.StringFilter<"Child"> | string
   age?: Prisma.IntNullableFilter<"Child"> | number | null
+  gender?: Prisma.StringNullableFilter<"Child"> | string | null
   interests?: Prisma.StringNullableFilter<"Child"> | string | null
   challenges?: Prisma.StringNullableFilter<"Child"> | string | null
   goals?: Prisma.StringNullableFilter<"Child"> | string | null
@@ -281,6 +291,7 @@ export type ChildOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   age?: Prisma.SortOrderInput | Prisma.SortOrder
+  gender?: Prisma.SortOrderInput | Prisma.SortOrder
   interests?: Prisma.SortOrderInput | Prisma.SortOrder
   challenges?: Prisma.SortOrderInput | Prisma.SortOrder
   goals?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -300,6 +311,7 @@ export type ChildScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringWithAggregatesFilter<"Child"> | string
   name?: Prisma.StringWithAggregatesFilter<"Child"> | string
   age?: Prisma.IntNullableWithAggregatesFilter<"Child"> | number | null
+  gender?: Prisma.StringNullableWithAggregatesFilter<"Child"> | string | null
   interests?: Prisma.StringNullableWithAggregatesFilter<"Child"> | string | null
   challenges?: Prisma.StringNullableWithAggregatesFilter<"Child"> | string | null
   goals?: Prisma.StringNullableWithAggregatesFilter<"Child"> | string | null
@@ -310,6 +322,7 @@ export type ChildCreateInput = {
   id: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -324,6 +337,7 @@ export type ChildUncheckedCreateInput = {
   userId: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -336,6 +350,7 @@ export type ChildUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -350,6 +365,7 @@ export type ChildUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -363,6 +379,7 @@ export type ChildCreateManyInput = {
   userId: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -373,6 +390,7 @@ export type ChildUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -384,6 +402,7 @@ export type ChildUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -405,6 +424,7 @@ export type ChildCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   age?: Prisma.SortOrder
+  gender?: Prisma.SortOrder
   interests?: Prisma.SortOrder
   challenges?: Prisma.SortOrder
   goals?: Prisma.SortOrder
@@ -420,6 +440,7 @@ export type ChildMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   age?: Prisma.SortOrder
+  gender?: Prisma.SortOrder
   interests?: Prisma.SortOrder
   challenges?: Prisma.SortOrder
   goals?: Prisma.SortOrder
@@ -431,6 +452,7 @@ export type ChildMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   age?: Prisma.SortOrder
+  gender?: Prisma.SortOrder
   interests?: Prisma.SortOrder
   challenges?: Prisma.SortOrder
   goals?: Prisma.SortOrder
@@ -532,6 +554,7 @@ export type ChildCreateWithoutUserInput = {
   id: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -544,6 +567,7 @@ export type ChildUncheckedCreateWithoutUserInput = {
   id: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -585,6 +609,7 @@ export type ChildScalarWhereInput = {
   userId?: Prisma.StringFilter<"Child"> | string
   name?: Prisma.StringFilter<"Child"> | string
   age?: Prisma.IntNullableFilter<"Child"> | number | null
+  gender?: Prisma.StringNullableFilter<"Child"> | string | null
   interests?: Prisma.StringNullableFilter<"Child"> | string | null
   challenges?: Prisma.StringNullableFilter<"Child"> | string | null
   goals?: Prisma.StringNullableFilter<"Child"> | string | null
@@ -595,6 +620,7 @@ export type ChildCreateWithoutActivityFeedbackInput = {
   id: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -608,6 +634,7 @@ export type ChildUncheckedCreateWithoutActivityFeedbackInput = {
   userId: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -635,6 +662,7 @@ export type ChildUpdateWithoutActivityFeedbackInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -648,6 +676,7 @@ export type ChildUncheckedUpdateWithoutActivityFeedbackInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -659,6 +688,7 @@ export type ChildCreateWithoutConversationsInput = {
   id: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -672,6 +702,7 @@ export type ChildUncheckedCreateWithoutConversationsInput = {
   userId: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -699,6 +730,7 @@ export type ChildUpdateWithoutConversationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -712,6 +744,7 @@ export type ChildUncheckedUpdateWithoutConversationsInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -723,6 +756,7 @@ export type ChildCreateManyUserInput = {
   id: string
   name: string
   age?: number | null
+  gender?: string | null
   interests?: string | null
   challenges?: string | null
   goals?: string | null
@@ -733,6 +767,7 @@ export type ChildUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -745,6 +780,7 @@ export type ChildUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -757,6 +793,7 @@ export type ChildUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  gender?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   interests?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -808,6 +845,7 @@ export type ChildSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   userId?: boolean
   name?: boolean
   age?: boolean
+  gender?: boolean
   interests?: boolean
   challenges?: boolean
   goals?: boolean
@@ -823,6 +861,7 @@ export type ChildSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   userId?: boolean
   name?: boolean
   age?: boolean
+  gender?: boolean
   interests?: boolean
   challenges?: boolean
   goals?: boolean
@@ -835,6 +874,7 @@ export type ChildSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   userId?: boolean
   name?: boolean
   age?: boolean
+  gender?: boolean
   interests?: boolean
   challenges?: boolean
   goals?: boolean
@@ -847,13 +887,14 @@ export type ChildSelectScalar = {
   userId?: boolean
   name?: boolean
   age?: boolean
+  gender?: boolean
   interests?: boolean
   challenges?: boolean
   goals?: boolean
   createdAt?: boolean
 }
 
-export type ChildOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "age" | "interests" | "challenges" | "goals" | "createdAt", ExtArgs["result"]["child"]>
+export type ChildOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "age" | "gender" | "interests" | "challenges" | "goals" | "createdAt", ExtArgs["result"]["child"]>
 export type ChildInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   activityFeedback?: boolean | Prisma.Child$activityFeedbackArgs<ExtArgs>
@@ -879,6 +920,7 @@ export type $ChildPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     userId: string
     name: string
     age: number | null
+    gender: string | null
     interests: string | null
     challenges: string | null
     goals: string | null
@@ -1313,6 +1355,7 @@ export interface ChildFieldRefs {
   readonly userId: Prisma.FieldRef<"Child", 'String'>
   readonly name: Prisma.FieldRef<"Child", 'String'>
   readonly age: Prisma.FieldRef<"Child", 'Int'>
+  readonly gender: Prisma.FieldRef<"Child", 'String'>
   readonly interests: Prisma.FieldRef<"Child", 'String'>
   readonly challenges: Prisma.FieldRef<"Child", 'String'>
   readonly goals: Prisma.FieldRef<"Child", 'String'>

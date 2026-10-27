@@ -1,9 +1,9 @@
 import type { DatabaseClient } from '../../lib/prisma';
 
-const childSelect = { id: true, name: true, age: true, interests: true, challenges: true, goals: true, createdAt: true } as const;
+const childSelect = { id: true, name: true, age: true, gender: true, interests: true, challenges: true, goals: true, createdAt: true } as const;
 
-export type ChildInput = { name: string; age?: number; interests?: string; challenges?: string; goals?: string };
-export type ChildUpdate = { name?: string; age?: number | null; interests?: string | null; challenges?: string | null; goals?: string | null };
+export type ChildInput = { name: string; age?: number; gender?: string; interests?: string; challenges?: string; goals?: string };
+export type ChildUpdate = { name?: string; age?: number | null; gender?: string | null; interests?: string | null; challenges?: string | null; goals?: string | null };
 export type FeedbackInput = { status: string; note?: string };
 export type CheckInInput = { wins?: string; challenge?: string; nextStep?: string };
 export type ChildProgress = {
@@ -24,7 +24,7 @@ export async function findOwnedChild(db: DatabaseClient, userId: string, childId
 }
 
 export async function getGuidanceProfile(db: DatabaseClient, userId: string, childId: string) {
-  return db.child.findFirst({ where: { id: childId, userId }, select: { name: true, age: true, interests: true, challenges: true, goals: true } });
+  return db.child.findFirst({ where: { id: childId, userId }, select: { name: true, age: true, gender: true, interests: true, challenges: true, goals: true } });
 }
 
 export async function listActivityFeedback(db: DatabaseClient, userId: string, childId: string) {

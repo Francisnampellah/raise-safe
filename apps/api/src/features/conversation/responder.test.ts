@@ -66,6 +66,57 @@ describe('coachResponder', () => {
     expect(createConfiguredProvider({ provider: 'openai', model: 'gpt-future' })).toBeUndefined();
   });
 
+  it('tells the model which pronouns to use when gender is saved', async () => {
+    let system = '';
+    const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
+    await coachResponder.reply('hi', { ...context, gender: 'girl' }, provider);
+    expect(system).toContain('Pronouns: she/her');
+    await coachResponder.reply('hi', { ...context, gender: null }, provider);
+    expect(system).not.toContain('Pronouns:');
+  });
+
+  describe('tools', () => {
+    const progress = { activityUpdates: 3, completedActivities: 2, helpfulActivities: 1, weeklyCheckIns: 1, savedMemories: 0, latestCheckIn: null };
+    const scripted = (calls: { name: string; args: Record<string, unknown> }[]) => {
+      const seen: NormalizedChatRequest[] = [];
+      const provider: ChatModelProvider = {
+        async generate(value) {
+          seen.push(value);
+          return seen.length === 1 ? { text: '', toolCalls: calls, modelParts: [{ functionCall: calls[0] }] } : { text: 'Here you go.' };
+        },
+      };
+      return { provider, seen };
+    };
+
+    it('turns create_plan into a plan attachment and a short reply', async () => {
+      const { provider, seen } = scripted([{ name: 'create_plan', args: { daily_focus: 'Calm bath', activity: 'Wash the dinosaur first', conversation_starter: 'Who is next?', reflection: 'What helped?' } }]);
+      const reply = await coachResponder.reply('Make me a plan', context, provider);
+
+      expect(reply.content).toBe('Here you go.');
+      expect(reply.attachments).toEqual([{ type: 'plan', plan: expect.objectContaining({ dailyFocus: 'Calm bath', activity: 'Wash the dinosaur first', safetyNote: expect.any(String) }) }]);
+      expect(seen[0]?.tools?.map((tool) => tool.name)).toEqual(['create_plan', 'get_progress']);
+      expect(seen[1]?.toolRounds?.[0]?.results[0]?.name).toBe('create_plan');
+    });
+
+    it('looks up real progress through get_progress', async () => {
+      const { provider, seen } = scripted([{ name: 'get_progress', args: {} }]);
+      const reply = await coachResponder.reply('How are we doing?', context, provider, { getProgress: async () => progress });
+
+      expect(reply.attachments).toEqual([{ type: 'progress', progress }]);
+      expect(seen[1]?.toolRounds?.[0]?.results[0]?.response).toMatchObject({ completedActivities: 2 });
+    });
+
+    it('rejects an incomplete plan and stops looping after the tool limit', async () => {
+      let calls = 0;
+      const provider: ChatModelProvider = { async generate(value) { calls++; return value.tools ? { text: '', toolCalls: [{ name: 'create_plan', args: {} }], modelParts: [] } : { text: 'Let us just talk.' }; } };
+      const reply = await coachResponder.reply('plan?', context, provider);
+
+      expect(reply.attachments).toBeUndefined();
+      expect(reply.content).toBe('Let us just talk.');
+      expect(calls).toBe(3);
+    });
+  });
+
   describe('toModelTurns', () => {
     it('alternates roles, starts with the parent and strips the old disclaimer', () => {
       const turns = toModelTurns([

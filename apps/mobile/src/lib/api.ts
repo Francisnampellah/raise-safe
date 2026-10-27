@@ -35,6 +35,7 @@ export type Child = {
   id: string;
   name: string;
   age: number | null;
+  gender: 'girl' | 'boy' | 'non_binary' | null;
   interests: string | null;
   challenges: string | null;
   goals: string | null;
@@ -68,12 +69,15 @@ export type WeeklyReminderPreference = { enabled: boolean; weekday: number; hour
 export type ChildMemory = { id: string; category: 'preference' | 'strength' | 'routine' | 'strategy'; note: string; createdAt: string };
 export type ChildProgress = { activityUpdates: number; completedActivities: number; helpfulActivities: number; weeklyCheckIns: number; savedMemories: number; latestCheckIn: { wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string } | null };
 
+export type ChatAttachment = { type: 'plan'; plan: DailyGuidance } | { type: 'progress'; progress: ChildProgress };
+
 export type ConversationMessage = {
   id: string;
   role: 'parent' | 'coach';
   content: string;
   source: string | null;
   why: string | null;
+  attachments?: ChatAttachment[];
   createdAt: string;
 };
 
@@ -146,6 +150,7 @@ export async function createChild(
   input: {
     name: string;
     age?: number;
+    gender?: 'girl' | 'boy' | 'non_binary';
     interests?: string;
     challenges?: string;
     goals?: string;

@@ -6,9 +6,56 @@ import { ErrorBanner, KeyboardView, PillButton, Screen, TopBar } from '../compon
 import { Sheets } from './Sheets';
 import { emergencyTelUrl } from '../lib/emergency';
 import { c, F, shadow } from '../theme';
+import type { ChatAttachment } from '../lib/api';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 
 const bubbleIn = { alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 24, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
+
+function PlanCard({ plan, s }: { plan: Extract<ChatAttachment, { type: 'plan' }>['plan']; s: RaiseSafe }) {
+  const rows = [
+    { label: 'Focus', value: plan.dailyFocus },
+    { label: 'Try this', value: plan.activity },
+    { label: 'You could say', value: plan.conversationStarter },
+    { label: 'Afterwards', value: plan.reflection },
+  ].filter((row) => row.value);
+  return (
+    <View style={{ gap: 10, padding: 16, borderRadius: 20, backgroundColor: c.butterSoft }}>
+      <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 18, color: c.navy }}>Today’s plan</Text>
+      {rows.map((row) => (
+        <View key={row.label} style={{ gap: 2 }}>
+          <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.brown }}>{row.label}</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.navy }}>{row.value}</Text>
+        </View>
+      ))}
+      <Pressable accessibilityRole="button" onPress={() => { s.closeCoach(); s.goTab('today'); s.setTodayView('plan'); }} style={{ alignSelf: 'flex-start', height: 40, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.yellow }}>
+        <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Open in Today</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function ProgressCard({ progress }: { progress: Extract<ChatAttachment, { type: 'progress' }>['progress'] }) {
+  const stats = [
+    { label: 'Activities', value: progress.activityUpdates },
+    { label: 'Completed', value: progress.completedActivities },
+    { label: 'Helpful', value: progress.helpfulActivities },
+    { label: 'Check-ins', value: progress.weeklyCheckIns },
+    { label: 'Memories', value: progress.savedMemories },
+  ];
+  return (
+    <View style={{ gap: 10, padding: 16, borderRadius: 20, backgroundColor: c.sky }}>
+      <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 18, color: c.navy }}>Your progress</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {stats.map((stat) => (
+          <View key={stat.label} style={{ minWidth: 88, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: c.white }}>
+            <Text style={{ fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{stat.value}</Text>
+            <Text style={{ fontFamily: F.fig6, fontSize: 12, color: c.gray }}>{stat.label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 function Composer({ s }: { s: RaiseSafe }) {
   const near = s.draft.length >= 800;
@@ -118,6 +165,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                 <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
                 <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
+                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : <ProgressCard key={index} progress={a.progress} />))}
                 </View>
               </View>
             ),

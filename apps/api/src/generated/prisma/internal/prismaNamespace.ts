@@ -929,6 +929,7 @@ export const ChildScalarFieldEnum = {
   userId: 'userId',
   name: 'name',
   age: 'age',
+  gender: 'gender',
   interests: 'interests',
   challenges: 'challenges',
   goals: 'goals',
@@ -968,6 +969,7 @@ export const ConversationMessageScalarFieldEnum = {
   content: 'content',
   source: 'source',
   why: 'why',
+  attachments: 'attachments',
   createdAt: 'createdAt'
 } as const
 

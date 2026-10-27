@@ -1,143 +1,209 @@
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Avatar, WizardArt } from '../components/art';
-import { FieldLabel, HelpPill, Input, KeyboardView, PillButton, Screen } from '../components/ui';
+import { ArrowUp, CoachAvatar } from '../components/art';
+import { HelpPill, KeyboardView, PillButton, Screen, TopBar } from '../components/ui';
 import { c, F, shadow } from '../theme';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 
-const h1 = { fontFamily: F.fre6, fontSize: 30, lineHeight: 33.6, color: c.navy } as const;
-const sub = { fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.gray } as const;
+type Step = 'name' | 'age' | 'gender' | 'interests' | 'challenges' | 'goals' | 'review';
+type Line = { id: number; from: 'coach' | 'me'; text: string };
 
-function Area({ id, label, placeholder, value, onChange, bg }: { id: string; label: string; placeholder: string; value: string; onChange: (v: string) => void; bg: 'butter' | 'sky' | 'white' }) {
-  const fill = bg === 'butter' ? c.butter : bg === 'sky' ? c.sky : c.white;
-  return (
-    <View style={[{ gap: 8, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 24, backgroundColor: fill }, bg === 'white' && shadow.card]}>
-      <Text nativeID={id} style={{ fontFamily: F.fre6, fontSize: 18, color: c.navy }}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        accessibilityLabelledBy={id}
-        maxLength={500}
-        multiline
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor="#8A8478"
-        textAlignVertical="top"
-        value={value}
-        style={[{ minHeight: 70, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, fontFamily: F.fig4, fontSize: 15, color: c.navy, backgroundColor: c.white }, bg === 'white' && { borderWidth: 1.5, borderColor: c.outline }]}
-      />
-    </View>
-  );
+const ORDER: Step[] = ['name', 'age', 'gender', 'interests', 'challenges', 'goals', 'review'];
+const MAX_LONG = 500;
+
+const bubbleMe = { alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 24, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
+
+const nextStep = (step: Step): Step => ORDER[Math.min(ORDER.indexOf(step) + 1, ORDER.length - 1)]!;
+
+function question(step: Step, name: string, editing: boolean): string {
+  switch (step) {
+    case 'name': return editing ? 'Let’s update the profile. What’s your child’s name?' : 'Hi, I’m your Raise Safe coach. Let’s set up your child’s profile together. What’s their name?';
+    case 'age': return `Nice to meet ${name}! How old are they? A number is fine.`;
+    case 'gender': return `Is ${name} a girl, a boy, or non-binary? This helps me use the right words when we talk.`;
+    case 'interests': return `What does ${name} love doing?`;
+    case 'challenges': return `What feels hardest with ${name} right now?`;
+    case 'goals': return 'And what would you like to grow together?';
+    case 'review': return `Thanks, that gives me a good picture of ${name}. Here’s what I’ll remember. Look right?`;
+  }
 }
 
-export function WizardScreen({ s }: { s: RaiseSafe }) {
-  const step = s.wizardStep;
-  const editing = s.wizardMode === 'edit';
-  const name = s.childName.trim();
-  const ageNumber = s.childAge.trim();
+const GENDERS = [{ id: 'girl', label: 'Girl' }, { id: 'boy', label: 'Boy' }, { id: 'non_binary', label: 'Non-binary' }] as const;
 
-  const back = () => (step > 1 ? s.setWizardStep(step - 1) : editing ? s.closeWizard() : undefined);
-  const next = () => {
-    if (step === 1 && !name) return;
-    s.setWizardStep(step + 1);
+const placeholder: Record<Exclude<Step, 'review'>, string> = {
+  name: 'Their first name',
+  age: 'Age, like 7',
+  gender: '',
+  interests: 'Drawing, football, bedtime stories…',
+  challenges: 'Bedtime, sharing, big feelings…',
+  goals: 'Calmer mornings, more patience…',
+};
+
+export function WizardScreen({ s }: { s: RaiseSafe }) {
+  const editing = s.wizardMode === 'edit';
+  const canCancel = editing || s.children.length > 0;
+  const list = useRef<ScrollView>(null);
+  const nextId = useRef(2);
+  const [step, setStep] = useState<Step>('name');
+  const [lines, setLines] = useState<Line[]>([{ id: 1, from: 'coach', text: question('name', '', editing) }]);
+  const [text, setText] = useState('');
+
+  const add = (from: Line['from'], value: string) => setLines((all) => [...all, { id: nextId.current++, from, text: value }]);
+  const name = s.childName.trim() || 'your child';
+
+  const advance = (shown: string, from: Step, nameForNext = name) => {
+    add('me', shown);
+    const to = nextStep(from);
+    setStep(to);
+    add('coach', question(to, nameForNext, editing));
+    setText('');
   };
 
+  const submit = () => {
+    const value = text.trim();
+    if (!value || step === 'review') return;
+    if (step === 'name') {
+      s.setChildName(value);
+      advance(value, 'name', value);
+    } else if (step === 'age') {
+      const age = Number(value);
+      if (!/^\d{1,2}$/.test(value) || age > 25) {
+        add('me', value);
+        add('coach', 'I need a number from 0 to 25, or you can skip this one.');
+        setText('');
+        return;
+      }
+      s.setChildAge(String(age));
+      advance(value, 'age');
+    } else {
+      const trimmed = value.slice(0, MAX_LONG);
+      if (step === 'interests') s.setChildInterests(trimmed);
+      if (step === 'challenges') s.setChildChallenges(trimmed);
+      if (step === 'goals') s.setChildGoals(trimmed);
+      advance(value, step);
+    }
+  };
+
+  const pickGender = (id: (typeof GENDERS)[number]['id'], label: string) => { s.setChildGender(id); advance(label, 'gender'); };
+
+  const skip = () => {
+    if (step === 'review' || (step === 'name' && !editing)) return;
+    advance(editing ? 'Keep as is' : 'Skip', step);
+  };
+
+  const startOver = () => {
+    if (!editing) { s.setChildName(''); s.setChildAge(''); s.setChildGender(''); s.setChildInterests(''); s.setChildChallenges(''); s.setChildGoals(''); }
+    nextId.current = 2;
+    setStep('name');
+    setLines([{ id: 1, from: 'coach', text: question('name', '', editing) }]);
+    setText('');
+  };
+
+  const reviewRows = [
+    { label: 'Name', value: s.childName.trim() },
+    { label: 'Age', value: s.childAge.trim() },
+    { label: 'Gender', value: GENDERS.find((g) => g.id === s.childGender)?.label ?? '' },
+    { label: 'Loves', value: s.childInterests.trim() },
+    { label: 'Finding hard', value: s.childChallenges.trim() },
+    { label: 'Growing together', value: s.childGoals.trim() },
+  ];
+  const canSend = text.trim().length > 0;
+  const reviewing = step === 'review';
+
   return (
-    <Screen>
+    <Screen edges={['left', 'right', 'bottom']}>
       <KeyboardView>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 16, paddingHorizontal: 20 }}>
-          <View accessibilityLabel={`Step ${step} of 3`} style={{ flex: 1, gap: 6 }}>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {[1, 2, 3].map((n) => (
-                <View key={n} style={{ flex: 1, height: 8, borderRadius: 999, backgroundColor: n <= step ? c.yellow : c.track }} />
+        <TopBar
+          left={canCancel ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={s.closeWizard} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Cancel</Text>
+            </Pressable>
+          ) : undefined}
+          right={<HelpPill onPress={() => s.setSheet('urgent')} />}
+        />
+
+        <ScrollView
+          ref={list}
+          accessibilityLiveRegion="polite"
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+          contentContainerStyle={{ gap: 16, paddingVertical: 18, paddingHorizontal: 16 }}
+          style={{ flex: 1 }}
+        >
+          {lines.map((line) => (line.from === 'me' ? (
+            <View key={line.id} style={bubbleMe}>
+              <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 23, color: c.white }}>{line.text}</Text>
+            </View>
+          ) : (
+            <View key={line.id} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 10, maxWidth: '90%' }}>
+              <View style={{ marginTop: 4 }}><CoachAvatar mood="happy" /></View>
+              <View style={[{ flexShrink: 1, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
+                <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{line.text}</Text>
+              </View>
+            </View>
+          )))}
+
+          {reviewing ? (
+            <View style={[{ marginLeft: 46, borderRadius: 24, backgroundColor: c.white, overflow: 'hidden' }, shadow.card]}>
+              {reviewRows.map((row, index) => (
+                <View key={row.label} style={{ gap: 2, paddingVertical: 12, paddingHorizontal: 18, borderBottomWidth: index < reviewRows.length - 1 ? 1 : 0, borderBottomColor: c.line }}>
+                  <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray }}>{row.label}</Text>
+                  <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 22, color: row.value ? c.navy : c.gray }}>{row.value || 'Not added, that’s fine'}</Text>
+                </View>
               ))}
             </View>
-            <Text style={{ fontFamily: F.fig6, fontSize: 13, color: c.gray }}>Step {step} of 3</Text>
-          </View>
-          <HelpPill onPress={() => s.setSheet('urgent')} />
-        </View>
-
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-          {step === 1 ? (
-            <>
-              <View style={{ gap: 14, paddingTop: 26, paddingHorizontal: 24, paddingBottom: 20 }}>
-                <WizardArt />
-                <Text accessibilityRole="header" style={h1}>{editing ? 'Update the basics' : 'Who are we planning for?'}</Text>
-                <Text style={sub}>{editing ? 'Change your child’s name or age.' : 'Add your child’s name to begin their raising plan.'}</Text>
-              </View>
-              <View style={[{ gap: 18, marginHorizontal: 16, paddingVertical: 22, paddingHorizontal: 20, borderRadius: 28, backgroundColor: c.white }, shadow.card]}>
-                <View style={{ gap: 8 }}>
-                  <FieldLabel>Child’s name</FieldLabel>
-                  <Input accessibilityLabel="Child’s name" autoCapitalize="words" maxLength={80} onChangeText={s.setChildName} placeholder="e.g. Neema" value={s.childName} />
-                </View>
-                <View style={{ gap: 8 }}>
-                  <FieldLabel optional>Age</FieldLabel>
-                  <Input accessibilityLabel="Age, optional" keyboardType="number-pad" maxLength={2} onChangeText={s.setChildAge} placeholder="0–25" style={{ width: 130 }} value={s.childAge} />
-                </View>
-              </View>
-              <Text style={{ paddingTop: 14, paddingHorizontal: 28, fontFamily: F.fig4, fontSize: 14, color: c.gray }}>This profile stays private to you.</Text>
-            </>
           ) : null}
 
-          {step === 2 ? (
-            <>
-              <View style={{ gap: 6, paddingTop: 24, paddingHorizontal: 24, paddingBottom: 18 }}>
-                <Text accessibilityRole="header" style={h1}>Tell us about {name || 'your child'}</Text>
-                <Text style={sub}>All optional. Add whatever helps.</Text>
-              </View>
-              <View style={{ gap: 12, paddingHorizontal: 16 }}>
-                <Area id="lbl-int" bg="butter" label={`What does ${name || 'your child'} love?`} placeholder="Drawing, football, bedtime stories…" value={s.childInterests} onChange={s.setChildInterests} />
-                <Area id="lbl-chl" bg="sky" label="What feels hard right now?" placeholder="Bedtime, sharing, big feelings…" value={s.childChallenges} onChange={s.setChildChallenges} />
-                <Area id="lbl-gls" bg="white" label="What would you like to grow together?" placeholder="Calmer mornings, more patience…" value={s.childGoals} onChange={s.setChildGoals} />
-                <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 13, color: c.gray }}>Up to 500 characters each.</Text>
-              </View>
-            </>
-          ) : null}
-
-          {step === 3 ? (
-            <>
-              <View style={{ gap: 6, paddingTop: 24, paddingHorizontal: 24, paddingBottom: 18 }}>
-                <Text accessibilityRole="header" style={h1}>Here’s {name || 'your child'}’s plan, so far</Text>
-                <Text style={sub}>Coaching uses only what you save here.</Text>
-              </View>
-              <View style={[{ marginHorizontal: 16, borderRadius: 28, backgroundColor: c.white, overflow: 'hidden' }, shadow.card]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 20, backgroundColor: c.blue }}>
-                  <Avatar size={56} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: F.fre6, fontSize: 22, color: c.white }}>{name || 'Your child'}</Text>
-                    <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.skyPale }}>{ageNumber ? `${ageNumber} years old` : 'Age not added'}</Text>
-                  </View>
-                  <Pressable accessibilityRole="button" onPress={() => s.setWizardStep(1)} style={{ height: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' }}>
-                    <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.white }}>Edit</Text>
-                  </Pressable>
-                </View>
-                {[
-                  { label: 'Loves', value: s.childInterests.trim() },
-                  { label: 'Finding hard', value: s.childChallenges.trim() },
-                  { label: 'Growing together', value: s.childGoals.trim() },
-                ].map((row, index, all) => (
-                  <View key={row.label} style={{ gap: 4, paddingVertical: 16, paddingHorizontal: 20, borderBottomWidth: index < all.length - 1 ? 1 : 0, borderBottomColor: c.line }}>
-                    <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray }}>{row.label}</Text>
-                    <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 22, color: row.value ? c.navy : c.gray }}>{row.value || 'Not added yet — that’s fine'}</Text>
-                  </View>
-                ))}
-              </View>
-            </>
-          ) : null}
-
-          {s.wizardError ? <Text accessibilityRole="alert" style={{ paddingTop: 12, paddingHorizontal: 28, fontFamily: F.fig6, fontSize: 14, color: c.red }}>{s.wizardError}</Text> : null}
-          <View style={{ flex: 1, minHeight: 20 }} />
-          <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 }}>
-            {step === 1 && !editing ? (
-              <PillButton label="Back" kind="disabled" disabled flex={1} fontSize={16} />
-            ) : (
-              <PillButton label={step === 1 ? 'Cancel' : 'Back'} kind="white" flex={1} fontSize={16} onPress={back} />
-            )}
-            {step < 3 ? (
-              <PillButton label="Continue" flex={2} disabled={step === 1 && !name} onPress={next} />
-            ) : (
-              <PillButton label={s.wizardBusy ? 'Saving…' : editing ? 'Save profile' : 'Create raising plan'} flex={2} kind={s.wizardBusy ? 'busy' : 'primary'} disabled={s.wizardBusy} onPress={s.saveChild} />
-            )}
-          </View>
+          {s.wizardError ? <Text accessibilityRole="alert" style={{ fontFamily: F.fig6, fontSize: 14, color: c.red }}>{s.wizardError}</Text> : null}
         </ScrollView>
+
+        {reviewing ? (
+          <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
+            <PillButton label="Start over" kind="white" flex={1} fontSize={16} onPress={startOver} />
+            <PillButton label={s.wizardBusy ? 'Saving…' : editing ? 'Save profile' : 'Create raising plan'} flex={2} kind={s.wizardBusy ? 'busy' : 'primary'} disabled={s.wizardBusy} onPress={s.saveChild} />
+          </View>
+        ) : (
+          <>
+            {step !== 'name' || editing ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 10 }}>
+                {step === 'gender' ? GENDERS.map((g) => (
+                  <Pressable key={g.id} accessibilityRole="button" onPress={() => pickGender(g.id, g.label)} style={{ height: 44, paddingHorizontal: 18, borderRadius: 999, justifyContent: 'center', backgroundColor: c.sky }}>
+                    <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>{g.label}</Text>
+                  </Pressable>
+                )) : null}
+                <Pressable accessibilityRole="button" onPress={skip} style={{ height: 44, paddingHorizontal: 18, borderRadius: 999, justifyContent: 'center', backgroundColor: c.butter }}>
+                  <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>{editing ? 'Keep as is' : 'Skip'}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {step !== 'gender' ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+              <View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6, paddingLeft: 20, paddingRight: 6, borderRadius: 28, backgroundColor: c.white }, shadow.input]}>
+                <TextInput
+                  accessibilityLabel="Your answer"
+                  autoCapitalize={step === 'name' ? 'words' : 'sentences'}
+                  keyboardType={step === 'age' ? 'number-pad' : 'default'}
+                  maxLength={step === 'name' ? 80 : step === 'age' ? 2 : MAX_LONG}
+                  multiline={step !== 'name' && step !== 'age'}
+                  onChangeText={setText}
+                  onSubmitEditing={submit}
+                  placeholder={placeholder[step]}
+                  placeholderTextColor="#8A8478"
+                  value={text}
+                  style={{ flex: 1, minWidth: 0, minHeight: 48, maxHeight: 120, paddingVertical: 12, fontFamily: F.fig4, fontSize: 16, color: c.navy, textAlignVertical: 'center' }}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Send answer"
+                  accessibilityState={{ disabled: !canSend }}
+                  disabled={!canSend}
+                  onPress={submit}
+                  style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? c.yellow : c.track }}
+                >
+                  <ArrowUp color={canSend ? c.navy : c.disabledText} />
+                </Pressable>
+              </View>
+            </View> : null}
+          </>
+        )}
       </KeyboardView>
     </Screen>
   );

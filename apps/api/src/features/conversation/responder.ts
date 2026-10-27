@@ -1,4 +1,5 @@
-import { createDailyGuidance, type GuidanceProfile } from '../guidance/plan';
+import { createDailyGuidance, type DailyGuidance, type GuidanceProfile } from '../guidance/plan';
+import type { ChildProgress } from '../children/service';
 
 export const DEFAULT_AI_PROVIDER = 'cloudflare-workers-ai';
 export const DEFAULT_AI_MODEL = '@cf/meta/llama-3.2-1b-instruct';
@@ -16,13 +17,23 @@ export type CoachingContext = GuidanceProfile & {
   history?: ChatTurn[];
 };
 
+export type ChatAttachment = { type: 'plan'; plan: DailyGuidance } | { type: 'progress'; progress: ChildProgress };
+
 export type CoachReply = {
   content: string;
   source: string;
   why: string;
+  attachments?: ChatAttachment[];
 };
 
+export type CoachTools = { getProgress(): Promise<ChildProgress> };
+
 export type ModelTurn = { role: 'user' | 'model'; text: string };
+
+export type ToolDeclaration = { name: string; description: string; parameters: Record<string, unknown> };
+export type ToolCall = { name: string; args: Record<string, unknown> };
+/** One round of tool use: what the model said (echoed back verbatim) and what each call returned. */
+export type ToolRound = { modelParts: unknown[]; results: { name: string; response: Record<string, unknown> }[] };
 
 export type NormalizedChatRequest = {
   system: string;
@@ -30,11 +41,13 @@ export type NormalizedChatRequest = {
   prompt: string;
   /** Earlier turns, oldest first, alternating and starting with the parent. */
   history?: ModelTurn[];
+  tools?: ToolDeclaration[];
+  toolRounds?: ToolRound[];
   temperature: number;
   maxTokens: number;
 };
 
-export type NormalizedChatResponse = { text: string };
+export type NormalizedChatResponse = { text: string; toolCalls?: ToolCall[]; modelParts?: unknown[] };
 
 export interface ChatModelProvider {
   generate(request: NormalizedChatRequest): Promise<NormalizedChatResponse>;
@@ -47,7 +60,7 @@ export type WorkersAiBinding = {
 export type ProviderConfiguration = { provider?: string; model?: string; geminiApiKey?: string };
 
 export interface CoachResponder {
-  reply(parentMessage: string, context: CoachingContext, provider?: ChatModelProvider): Promise<CoachReply>;
+  reply(parentMessage: string, context: CoachingContext, provider?: ChatModelProvider, tools?: CoachTools): Promise<CoachReply>;
 }
 
 const HISTORY_TURNS = 12;
@@ -59,6 +72,8 @@ const clean = (value: string | null | undefined, maximum = 300) => value?.trim()
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'your child';
 const categoryLabel: Record<string, string> = { preference: 'preference', strength: 'strength', routine: 'routine', strategy: 'strategy that works' };
 
+const PRONOUNS: Record<string, string> = { girl: 'she/her', boy: 'he/him', non_binary: 'they/them' };
+
 const SYSTEM_PROMPT = `You are Raise Safe, a warm, experienced parenting coach chatting one-to-one with a parent. Write the way a thoughtful friend who happens to know child development would text: natural, specific and kind.
 
 How to reply
@@ -66,10 +81,15 @@ How to reply
 - If they are venting, worried or sharing a win, acknowledge that first. Offer an idea only when it helps or they ask for one.
 - Keep it short, like a text message: usually 1 to 3 sentences and under 50 words. Never more than 70 words. Plain conversational prose. No headings, bullet points, bold text, numbered lists or emojis.
 - Offer at most one small, concrete idea that fits the child's age and what you know about them. Ask at most one question, and only if it moves things forward.
-- Use the child's first name naturally. Bring in their interests, saved memories or recent activity feedback only when they genuinely fit, and never recite them.
+- Use the child's first name naturally, and the pronouns listed for them (if none are listed, use their name or "they"). Bring in their interests, saved memories or recent activity feedback only when they genuinely fit, and never recite them.
 - Remember the conversation so far. Do not repeat advice or questions you already gave; build on what was said.
 - Match their energy: light and brief when they are, slower and gentler when they are struggling.
 - Vary how you open. Do not start every reply with "I understand" or "It sounds like". Never mention being an AI.
+
+Tools
+- create_plan: use it when the parent asks for a plan, something to try today, or an activity. Write the plan yourself for this child and what they just told you. Keep each field to one or two short sentences. Do not call it unprompted, and never invent a plan when they only want to talk.
+- get_progress: use it when the parent asks how things are going or about their progress. Then talk about the real numbers in one or two sentences, never inventing any. The numbers are all-time totals, not this week's.
+- After a tool runs, the parent sees a card with the details, so write only a brief human lead-in. Do not repeat the card's content.
 
 Boundaries
 - You are a coach, not a clinician. Do not diagnose or label conditions, and give no medical, legal or medication advice. If something may need a professional, say so kindly and briefly.
@@ -78,6 +98,8 @@ Boundaries
 
 function profileBlock(context: CoachingContext): string {
   const lines = [`Child: ${firstName(context.name)}${context.age !== null ? `, age ${context.age}` : ''}`];
+  const pronouns = PRONOUNS[context.gender ?? ''];
+  if (pronouns) lines.push(`Pronouns: ${pronouns}`);
   const add = (label: string, value: string) => { if (value) lines.push(`${label}: ${value}`); };
   add('Loves', clean(context.interests));
   add('Finding hard', clean(context.challenges));
@@ -110,6 +132,48 @@ export function toModelTurns(history: ChatTurn[] = []): ModelTurn[] {
   return turns;
 }
 
+const TOOLS: ToolDeclaration[] = [
+  {
+    name: 'create_plan',
+    description: 'Show the parent a short plan card for today, written for this child.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        daily_focus: { type: 'STRING', description: 'One sentence: what to support today.' },
+        activity: { type: 'STRING', description: 'One concrete activity to try, about 10 minutes.' },
+        conversation_starter: { type: 'STRING', description: 'A line the parent can say to their child.' },
+        reflection: { type: 'STRING', description: 'A question for the parent to think about afterwards.' },
+      },
+      required: ['daily_focus', 'activity', 'conversation_starter', 'reflection'],
+    },
+  },
+  {
+    name: 'get_progress',
+    description: 'Look up how the parent and child are doing: activity updates, completed and helpful activities, weekly check-ins and saved memories.',
+    parameters: { type: 'OBJECT', properties: {} },
+  },
+];
+
+const MAX_TOOL_ROUNDS = 2;
+const field = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 300) : '');
+
+async function runTool(call: ToolCall, context: CoachingContext, tools?: CoachTools): Promise<{ response: Record<string, unknown>; attachment?: ChatAttachment }> {
+  if (call.name === 'create_plan') {
+    const plan = {
+      dailyFocus: field(call.args.daily_focus), activity: field(call.args.activity),
+      conversationStarter: field(call.args.conversation_starter), reflection: field(call.args.reflection),
+    };
+    if (!plan.dailyFocus || !plan.activity) return { response: { error: 'daily_focus and activity are required' } };
+    const safetyNote = createDailyGuidance(context).safetyNote;
+    return { response: { status: 'The plan card is now shown to the parent.' }, attachment: { type: 'plan', plan: { ...plan, safetyNote } } };
+  }
+  if (call.name === 'get_progress' && tools) {
+    const progress = await tools.getProgress();
+    return { response: { ...progress }, attachment: { type: 'progress', progress } };
+  }
+  return { response: { error: 'That tool is not available.' } };
+}
+
 function normalizedRequest(parentMessage: string, context: CoachingContext): NormalizedChatRequest {
   const history = toModelTurns(context.history);
   // The current message is sent as its own turn; if the stored history already ended on a parent turn, merge to keep roles alternating.
@@ -118,7 +182,7 @@ function normalizedRequest(parentMessage: string, context: CoachingContext): Nor
     prompt: parentMessage.trim(),
     ...(history.length ? { history } : {}),
     temperature: 0.8,
-    maxTokens: 200,
+    maxTokens: 300,
   };
 }
 
@@ -167,7 +231,7 @@ export function createCloudflareWorkersAiProvider(ai: WorkersAiBinding, model: s
 }
 
 type GeminiResponse = {
-  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean; functionCall?: { name: string; args?: Record<string, unknown> } }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
 };
 
@@ -187,7 +251,12 @@ export function createGeminiProvider(apiKey: string, model: string, fetchImpl: t
           contents: [
             ...(request.history ?? []).map((turn) => ({ role: turn.role, parts: [{ text: turn.text }] })),
             { role: 'user', parts: [{ text: request.prompt }] },
+            ...(request.toolRounds ?? []).flatMap((round) => [
+              { role: 'model', parts: round.modelParts },
+              { role: 'user', parts: round.results.map((result) => ({ functionResponse: { name: result.name, response: result.response } })) },
+            ]),
           ],
+          ...(request.tools?.length ? { tools: [{ functionDeclarations: request.tools }] } : {}),
           generationConfig: { temperature: request.temperature, maxOutputTokens: Math.max(request.maxTokens, GEMINI_MIN_OUTPUT_TOKENS) },
         }),
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
@@ -195,7 +264,10 @@ export function createGeminiProvider(apiKey: string, model: string, fetchImpl: t
       if (!response.ok) throw new Error(`Gemini request failed with status ${response.status}`);
       const body = (await response.json()) as GeminiResponse;
       if (body.promptFeedback?.blockReason) throw new Error('Gemini declined the request');
-      const text = body.candidates?.[0]?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? '').join('').trim();
+      const parts = body.candidates?.[0]?.content?.parts ?? [];
+      const text = parts.filter((part) => !part.thought).map((part) => part.text ?? '').join('').trim();
+      const toolCalls = parts.flatMap((part) => (part.functionCall ? [{ name: part.functionCall.name, args: part.functionCall.args ?? {} }] : []));
+      if (toolCalls.length) return { text, toolCalls, modelParts: parts };
       if (!text) throw new Error('Configured model returned no response');
       return { text };
     },
@@ -214,12 +286,29 @@ export function createConfiguredProvider(configuration: ProviderConfiguration, a
 }
 
 class ConversationalCoachResponder implements CoachResponder {
-  async reply(parentMessage: string, context: CoachingContext, provider?: ChatModelProvider): Promise<CoachReply> {
+  async reply(parentMessage: string, context: CoachingContext, provider?: ChatModelProvider, tools?: CoachTools): Promise<CoachReply> {
     if (!provider) return deterministicReply(context, 'the AI model is not available');
 
     try {
-      const result = await provider.generate(normalizedRequest(parentMessage, context));
-      return { content: result.text, ...explain(context) };
+      const base = normalizedRequest(parentMessage, context);
+      const rounds: ToolRound[] = [];
+      const attachments: ChatAttachment[] = [];
+      for (let attempt = 0; attempt <= MAX_TOOL_ROUNDS; attempt++) {
+        // The last attempt omits the tools so the model has to answer in words.
+        const result = await provider.generate({ ...base, ...(attempt < MAX_TOOL_ROUNDS ? { tools: TOOLS } : {}), toolRounds: rounds });
+        if (!result.toolCalls?.length) {
+          if (!result.text) throw new Error('Configured model returned no response');
+          return { content: result.text, ...explain(context), ...(attachments.length ? { attachments } : {}) };
+        }
+        const results: ToolRound['results'] = [];
+        for (const call of result.toolCalls) {
+          const done = await runTool(call, context, tools);
+          if (done.attachment) attachments.push(done.attachment);
+          results.push({ name: call.name, response: done.response });
+        }
+        rounds.push({ modelParts: result.modelParts ?? [], results });
+      }
+      throw new Error('Configured model returned no response');
     } catch {
       return deterministicReply(context, 'the AI model was unavailable or reached its limit');
     }
