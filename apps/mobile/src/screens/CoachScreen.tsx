@@ -1,0 +1,156 @@
+import { useRef } from 'react';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ArrowUp, ChatEmptyArt, CoachAvatar } from '../components/art';
+import { ErrorBanner, KeyboardView, PillButton } from '../components/ui';
+import { emergencyTelUrl } from '../lib/emergency';
+import { c, F, shadow } from '../theme';
+import type { RaiseSafe } from '../state/useRaiseSafe';
+
+const bubbleIn = { alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 24, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
+
+function Composer({ s }: { s: RaiseSafe }) {
+  const near = s.draft.length >= 800;
+  const canSend = s.draft.trim().length > 0 && !s.conversationSending;
+  return (
+    <View style={{ gap: 6, paddingHorizontal: 16, paddingBottom: 12 }}>
+      <View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6, paddingLeft: 20, paddingRight: 6, borderRadius: 28, backgroundColor: c.white }, shadow.input]}>
+        <TextInput
+          accessibilityLabel="Message"
+          editable={!s.conversationSending}
+          maxLength={1000}
+          multiline
+          onChangeText={s.setDraft}
+          placeholder="What would you like support with?"
+          placeholderTextColor="#8A8478"
+          value={s.draft}
+          style={{ flex: 1, minWidth: 0, minHeight: 48, maxHeight: 120, paddingVertical: 12, fontFamily: F.fig4, fontSize: 16, color: c.navy, textAlignVertical: 'center' }}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          accessibilityState={{ disabled: !canSend }}
+          disabled={!canSend}
+          onPress={() => void s.sendMessage()}
+          style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? c.yellow : c.track }}
+        >
+          <ArrowUp color={canSend ? c.navy : c.disabledText} />
+        </Pressable>
+      </View>
+      {near ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8 }}>
+          <Text style={{ fontFamily: F.fig4, fontSize: 12, color: c.gray }}>Not diagnosis or emergency support.</Text>
+          <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.brown }}>{s.draft.length} / 1000</Text>
+        </View>
+      ) : (
+        <Text style={{ textAlign: 'center', fontFamily: F.fig4, fontSize: 12, color: c.gray }}>Practical coaching, not diagnosis or emergency support.</Text>
+      )}
+    </View>
+  );
+}
+
+export function CoachScreen({ s }: { s: RaiseSafe }) {
+  const child = s.activeChild;
+  const list = useRef<ScrollView>(null);
+  if (!child) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
+        <ChatEmptyArt />
+        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>Add a child to start talking</Text>
+        <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.gray, textAlign: 'center' }}>Your coach uses only the profile you save.</Text>
+        <PillButton label="Add a child" align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
+      </View>
+    );
+  }
+
+  const empty = !s.conversationLoading && s.messages.length === 0;
+
+  return (
+    <KeyboardView>
+      <View style={{ alignItems: 'flex-end', paddingTop: 6, paddingHorizontal: 20 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Urgent help" onPress={() => s.setSheet('urgent')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white, ...shadow.pill }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
+          <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>Urgent help</Text>
+        </Pressable>
+      </View>
+      {s.safetyMode ? (
+        <View accessibilityRole="alert" style={{ gap: 12, marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 28, backgroundColor: c.dangerBg }}>
+          <Text style={{ fontFamily: F.fre6, fontSize: 20, lineHeight: 26, color: c.redDark }}>If anyone may be in immediate danger, call your local emergency number now.</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.redText }}>Raise Safe isn’t an emergency service, but a person can help you right away.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {emergencyTelUrl ? <PillButton label="Call emergency" kind="danger" height={48} fontSize={15} flex={1} onPress={() => void Linking.openURL(emergencyTelUrl)} /> : null}
+            <PillButton label="Talk to a human" kind="white" height={48} fontSize={15} flex={1} style={{ shadowOpacity: 0, elevation: 0 }} onPress={s.openSupport} />
+          </View>
+        </View>
+      ) : null}
+
+      {empty ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
+          <ChatEmptyArt />
+          <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>What feels most present today?</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>Suggestions use only {child.name}’s saved profile, today’s plan and your latest feedback.</Text>
+        </View>
+      ) : (
+        <ScrollView
+          ref={list}
+          accessibilityLiveRegion="polite"
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+          contentContainerStyle={{ gap: 16, paddingVertical: 18, paddingHorizontal: 16 }}
+          style={{ flex: 1 }}
+        >
+          {s.conversationLoading ? <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>Loading your private conversation…</Text> : <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>Today</Text>}
+          {s.messages.map((m) =>
+            m.role === 'parent' ? (
+              <View key={m.id} style={bubbleIn}>
+                <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 23, color: c.white }}>{m.content}</Text>
+              </View>
+            ) : (
+              <View key={m.id} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 10, maxWidth: '90%' }}>
+                <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
+                <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
+                  <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
+                  {m.why && m.source ? (
+                    <View style={{ gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.butterSoft }}>
+                      <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.brown }}>Why this was suggested</Text>
+                      <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.navy }}>{m.why}</Text>
+                      <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>Source · {m.source}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            ),
+          )}
+          {s.conversationSending ? (
+            <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <CoachAvatar mood="thinking" />
+              <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white }, shadow.card]}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.blue }} />
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.hill }} />
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.skyDotLight }} />
+                <Text style={{ marginLeft: 6, fontFamily: F.fig4, fontSize: 14, color: c.gray }}>Thinking…</Text>
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+      )}
+
+      {s.conversationError ? <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}><ErrorBanner title={s.conversationError} /></View> : null}
+
+      {!empty ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 10 }}>
+          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.quickReply('completed', 'We completed today’s activity. What could we try next?')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.butter }}>
+            <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>We completed it</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.quickReply('helpful', 'The activity felt helpful. How can we build on it tomorrow?')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.sky }}>
+            <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>It was helpful</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.quickReply('not_a_fit', 'Today’s activity did not fit. Can you suggest a smaller option?')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.white, borderWidth: 1.5, borderColor: c.outline }}>
+            <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>Not a fit today</Text>
+          </Pressable>
+        </ScrollView>
+      ) : null}
+
+      <Composer s={s} />
+    </KeyboardView>
+  );
+}
