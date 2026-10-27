@@ -98,6 +98,19 @@ conversationRoutes.get('/:id/conversation', zValidator('param', childIdSchema), 
   return c.json({ conversation: conversation ? { ...conversation, messages: conversation.messages.map(present) } : { id: null, messages: [] } });
 });
 
+/** Clears the chat and its rolling summary. Saved memories and tracked behaviours stay; they live on the child's profile. */
+conversationRoutes.delete('/:id/conversation', zValidator('param', childIdSchema), async (c) => {
+  const { id: childId } = c.req.valid('param');
+  const userId = c.get('userId');
+  const db = c.get('prisma');
+  const conversation = await db.conversation.findFirst({ where: { childId, userId }, select: { id: true } });
+  if (conversation) {
+    await db.conversationMessage.deleteMany({ where: { conversationId: conversation.id } });
+    await db.conversation.update({ where: { id: conversation.id }, data: { summary: null, summarizedMessages: 0, updatedAt: new Date() } });
+  }
+  return c.json({ ok: true });
+});
+
 conversationRoutes.post('/:id/conversation/messages', zValidator('param', childIdSchema), zValidator('json', messageSchema), async (c) => {
   const { id: childId } = c.req.valid('param');
   const { message } = c.req.valid('json');
@@ -122,10 +135,15 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
   // Urgent messages never reach the model, so skip gathering context for them.
   const family = await db.child.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, age: true, gender: true, interests: true, challenges: true, goals: true } });
   const tracked = urgent ? new Map<string, string[]>() : await trackedLabelsByChild(c.env.DB, userId);
+  const siblingNotes = new Map<string, string[]>();
+  if (!urgent && family.length > 1) {
+    const rows = await c.env.DB.prepare('SELECT child_id AS childId, note FROM child_memories WHERE user_id = ? AND child_id != ? ORDER BY created_at DESC LIMIT 30').bind(userId, childId).all<{ childId: string; note: string }>();
+    for (const row of rows.results) siblingNotes.set(row.childId, [...(siblingNotes.get(row.childId) ?? []), row.note]);
+  }
   const activeBehaviors = urgent ? [] : await listBehaviors(c.env.DB, userId, childId);
   const context = urgent ? undefined : {
     ...(await loadCoachingContext(c.env.DB, db, userId, childId, conversation, child)),
-    siblings: family.filter((member) => member.id !== childId),
+    siblings: family.filter((member) => member.id !== childId).map((member) => ({ ...member, notes: siblingNotes.get(member.id) ?? [] })),
     behaviors: activeBehaviors.filter((behavior) => behavior.status !== 'resolved' || Date.now() - Date.parse(behavior.updatedAt) < 14 * 86_400_000).map((behavior) => ({ label: behavior.label, status: behavior.status, trend: trendOf(behavior) })),
   };
   const provider = createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI);

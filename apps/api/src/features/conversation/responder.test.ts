@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { developmentalStage, stageChange } from '../development/stage';
 import { trendOf } from '../behavior/service';
 import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
-import { coachResponder, summarizeConversation, turnGuidance, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
+import { coachResponder, summarizeConversation, turnGuidance, focusGuidance, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
 
 const context = {
   name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
@@ -245,6 +245,28 @@ describe('coachResponder', () => {
 
   describe('several children', () => {
     const family = [{ name: 'Amani Joseph' }, { name: 'Zuri' }, { name: 'Zuri' }];
+
+    describe('following who is being discussed', () => {
+      const duo = { ...context, name: 'Amani Joseph', siblings: [{ name: 'Zuri Joseph', age: 4, gender: 'girl', interests: null, challenges: null, goals: null }] };
+
+      it('does nothing with one child', () => {
+        expect(focusGuidance('hello', { ...context, siblings: [] })).toBe('');
+      });
+      it('follows the child named in the latest message', () => {
+        expect(focusGuidance('Zuri hit me today', duo)).toContain('about Zuri');
+      });
+      it('keeps the thread on the last child named', () => {
+        const history = [{ role: 'parent' as const, content: 'Zuri will not nap' }, { role: 'coach' as const, content: 'Try a routine.' }];
+        expect(focusGuidance('she screams for an hour', { ...duo, history })).toContain('still mean Zuri');
+      });
+      it('keeps two named children separate and ignores partial names', () => {
+        expect(focusGuidance('Amani and Zuri fight', duo)).toContain('Amani and Zuri');
+        expect(focusGuidance('Zurich was fun', duo)).toContain('Assume Amani');
+      });
+      it('falls back to the chat child', () => {
+        expect(focusGuidance('bedtime is hard', duo)).toContain('Assume Amani');
+      });
+    });
 
     it('shows the other children to the coach', async () => {
       let system = '';

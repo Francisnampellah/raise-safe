@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory,
-  deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, getChildProgress, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns,
+  clearConversation, deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, getChildProgress, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns,
   getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode,
   type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage,
   type DailyGuidance, type DevelopmentalStage, type SupportRequest, type TrackedBehavior, type WeeklyCheckIn, type WeeklyReminderPreference,
@@ -354,6 +354,13 @@ export function useRaiseSafe() {
     finally { setConversationSending(false); }
   };
 
+  const clearChat = async () => {
+    if (!token || !activeChild || conversationSending) return;
+    setConversationError('');
+    try { await clearConversation(token, activeChild.id); setMessages([]); setSafetyMode(false); }
+    catch (error) { setConversationError(message(error, 'Could not clear the conversation')); }
+  };
+
   /* ---------- reflect ---------- */
   const saveReflection = async () => {
     if (!token || !activeChild) return;
@@ -440,7 +447,7 @@ export function useRaiseSafe() {
     wizardMode, wizardStep, setWizardStep, childName, setChildName, childAge, setChildAge, childGender, setChildGender, childInterests, setChildInterests, childChallenges, setChildChallenges, childGoals, setChildGoals,
     wizardError, wizardBusy, openWizard, closeWizard, saveChild,
     guidance, guidanceError, guidanceLoading, makePlan, feedback, feedbackLoading, feedbackError, feedbackNote, setFeedbackNote, feedbackStatus, feedbackSending, feedbackSaved, sendFeedback,
-    messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, setSafetyMode,
+    messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, setSafetyMode, clearChat,
     checkIns, reflectStep, setReflectStep, wins, setWins, challenge, setChallenge, nextStep, setNextStep, reflectSaving, reflectError, saveReflection,
     reminder, reminderSaving, saveReminder, progress, progressLoading, progressError, loadProgress,
     development, removeBehavior, memories, memoryCategory, setMemoryCategory, memoryNote, setMemoryNote, memorySaving, memoryError, saveMemory, removeMemory,

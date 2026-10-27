@@ -19,7 +19,7 @@ export type CoachingContext = GuidanceProfile & {
   /** Behaviour patterns being tracked for this child, newest first. */
   behaviors?: { label: string; status: string; trend: string }[];
   /** The parent's other children, so the coach can talk about any of them without a switch. */
-  siblings?: { name: string; age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null }[];
+  siblings?: { name: string; age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null; notes?: string[] }[];
   /** Rolling summary of the conversation before `history`. */
   summary?: string | null;
   /** The latest plan the coach gave, and whether the parent has said how it went. */
@@ -157,6 +157,7 @@ function profileBlock(context: CoachingContext): string {
       clean(sibling.interests, 100) && `loves ${clean(sibling.interests, 100)}`,
       clean(sibling.challenges, 100) && `finding hard: ${clean(sibling.challenges, 100)}`,
       clean(sibling.goals, 100) && `goal: ${clean(sibling.goals, 100)}`,
+      ...(sibling.notes ?? []).slice(0, 3).map((note) => `saved: ${clean(note, 120)}`),
     ].filter(Boolean).join('; ');
     lines.push(`Another child in the family: ${firstName(sibling.name)}${details ? ` (${details})` : ''}. These details and pronouns belong to ${firstName(sibling.name)} only.`);
   }
@@ -244,11 +245,45 @@ export function turnGuidance(parentMessage: string, history: ChatTurn[] = []): s
   return lines.length ? `\n\nFor this reply: ${lines.join(' ')}` : '';
 }
 
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const mentions = (text: string, name: string) => new RegExp(`(^|[^\\p{L}])${escapeRegExp(name)}(?=$|[^\\p{L}])`, 'iu').test(text);
+
+/**
+ * Works out which child the parent is talking about: whoever the latest message names, otherwise whoever
+ * they named most recently, otherwise the child this chat belongs to. Names are matched in code so the
+ * model does not have to track the thread on its own.
+ */
+export function focusGuidance(parentMessage: string, context: CoachingContext): string {
+  const siblings = context.siblings ?? [];
+  if (!siblings.length) return '';
+  const chatChild = firstName(context.name);
+  const names = [chatChild, ...siblings.map((sibling) => firstName(sibling.name))];
+  const named = (text: string) => names.filter((name) => mentions(text, name));
+  const now = named(parentMessage);
+  if (now.length > 1) return `
+
+The parent's latest message names ${now.join(' and ')}. Keep their details and pronouns strictly separate and say which child each point is about.`;
+  if (now.length === 1) return `
+
+The parent's latest message is about ${now[0]}. Use only ${now[0]}'s details and pronouns.`;
+  for (const turn of [...(context.history ?? [])].reverse()) {
+    if (turn.role !== 'parent') continue;
+    const before = named(turn.content);
+    if (before.length === 1) return `
+
+The parent has not named a child in this message, so they most likely still mean ${before[0]}, who they were just talking about. Use only ${before[0]}'s details and pronouns, and check if it is unclear.`;
+    if (before.length > 1) break;
+  }
+  return `
+
+The parent has not named a child in this message. Assume ${chatChild} unless it is unclear.`;
+}
+
 function normalizedRequest(parentMessage: string, context: CoachingContext): NormalizedChatRequest {
   const history = toModelTurns(context.history);
   // The current message is sent as its own turn; if the stored history already ended on a parent turn, merge to keep roles alternating.
   return {
-    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context)}${turnGuidance(parentMessage, context.history)}`,
+    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context)}${focusGuidance(parentMessage, context)}${turnGuidance(parentMessage, context.history)}`,
     prompt: parentMessage.trim(),
     ...(history.length ? { history } : {}),
     temperature: 0.8,

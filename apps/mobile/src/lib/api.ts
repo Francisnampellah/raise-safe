@@ -324,6 +324,11 @@ export async function getConversation(token: string, childId: string) {
   return body.conversation;
 }
 
+export async function clearConversation(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error('Could not clear the conversation');
+}
+
 export async function sendConversationMessage(token: string, childId: string, message: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/messages`, {
     method: 'POST',

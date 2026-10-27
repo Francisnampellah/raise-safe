@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ArrowUp, ChatEmptyArt, CoachAvatar } from '../components/art';
@@ -108,6 +108,12 @@ function Composer({ s }: { s: RaiseSafe }) {
 export function CoachScreen({ s }: { s: RaiseSafe }) {
   const child = s.activeChild;
   const list = useRef<ScrollView>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    if (!confirmClear) return;
+    const timer = setTimeout(() => setConfirmClear(false), 4000);
+    return () => clearTimeout(timer);
+  }, [confirmClear]);
   if (!child) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
@@ -125,9 +131,22 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
     <KeyboardView>
       <TopBar
         left={
-          <Pressable accessibilityRole="button" accessibilityLabel="Close coach" onPress={s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
-            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Close</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close coach" onPress={s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Close</Text>
+            </Pressable>
+            {s.messages.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={confirmClear ? 'Confirm clear conversation' : 'Clear conversation'}
+                disabled={s.conversationSending}
+                onPress={() => { if (confirmClear) { setConfirmClear(false); void s.clearChat(); } else setConfirmClear(true); }}
+                style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: confirmClear ? c.red : c.white, opacity: s.conversationSending ? 0.5 : 1 }}
+              >
+                <Text style={{ fontFamily: F.fig7, fontSize: 14, color: confirmClear ? c.white : c.navy }}>{confirmClear ? 'Clear chat?' : 'Clear'}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         }
         right={
           <Pressable accessibilityRole="button" accessibilityLabel="Urgent help" onPress={() => s.setSheet('urgent')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white }}>
