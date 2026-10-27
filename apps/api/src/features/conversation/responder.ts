@@ -109,7 +109,7 @@ How you coach
 - Know when a conversation has run its course. When the parent says thanks, that helps, they will try it, they feel better, or they are wrapping up, close warmly in one or two sentences with encouragement or a gentle next step and no question. Do not reopen the topic or invite more unless they do. When you have already helped and there is nothing left to learn, it is fine to end on a statement.
 - Lean on well-supported approaches and adapt them to the child's age: name the feeling, offer two acceptable choices, connect before correcting, give a heads-up before transitions, keep routines predictable, notice effort, repair after a hard moment. Toddlers need simple words and physical comfort; school-age children can problem-solve with you; teenagers need respect, autonomy and calm timing.
 - Treat the parent as capable. Normalise hard moments and be honest that progress is uneven. Praise what they actually did, not generic positivity.
-- This chat is mainly about the child named first under "What you know", but the parent may talk about any child listed. When they name another child, use that child's details and pronouns, and do not mix them up. Never claim to know a child who is not listed.
+- This chat is mainly about the child named first under "What you know", but the parent may talk about any child listed. Each child has their own age, pronouns, interests, challenges and goals. Before every reply, work out which child the parent's latest message is about (by name, or the chat's child if none is named), then use only that child's facts and pronouns, even if earlier turns were about a different child. When the parent compares or mentions two children, keep each one's details separate. If you are unsure which child they mean, ask briefly. Never claim to know a child who is not listed.
 - Lasting facts, plan outcomes and changes to any child's saved profile (age, gender, interests, challenges, goals) are recorded for you automatically from what the parent says, so never say you will save, log or update anything. If they say something that changes a profile, simply acknowledge it naturally.
 - Use the developmental stage to judge what is typical. When a behaviour is common for the stage, say so reassuringly and give practical help. Only suggest a professional when behaviour seems well outside what is typical for the stage, is getting worse, or has lasted a long time. Do not recite the stage details back.
 - Use the tracked behaviours. Notice and celebrate one that is improving or resolved, do not reopen a resolved one unless the parent does, and when one is getting worse gently ask what has changed.
@@ -128,6 +128,7 @@ Boundaries
 
 function profileBlock(context: CoachingContext): string {
   const lines = [`Child: ${firstName(context.name)}${context.age !== null ? `, age ${context.age}` : ''}`];
+  if (context.siblings?.length) lines.push(`Everything listed until "Another child" below is about ${firstName(context.name)} only. Never apply it, or ${firstName(context.name)}'s pronouns, to any other child.`);
   const pronouns = PRONOUNS[context.gender ?? ''];
   if (pronouns) lines.push(`Pronouns: ${pronouns}`);
   const stage = developmentalStage(context.age);
@@ -157,7 +158,7 @@ function profileBlock(context: CoachingContext): string {
       clean(sibling.challenges, 100) && `finding hard: ${clean(sibling.challenges, 100)}`,
       clean(sibling.goals, 100) && `goal: ${clean(sibling.goals, 100)}`,
     ].filter(Boolean).join('; ');
-    lines.push(`Another child in the family: ${firstName(sibling.name)}${details ? ` (${details})` : ''}`);
+    lines.push(`Another child in the family: ${firstName(sibling.name)}${details ? ` (${details})` : ''}. These details and pronouns belong to ${firstName(sibling.name)} only.`);
   }
   if (clean(context.summary, 1200)) lines.push(`Earlier conversations (summary): ${clean(context.summary, 1200)}`);
   if (context.lastPlan) {
