@@ -6,7 +6,7 @@ import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700
 import { Fredoka_500Medium, Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
 import { AddChildChip, BackChip, ChildChip, CoachButton, Screen, TabBar, Toast, TopBar } from './src/components/ui';
 import { SignInScreen, SplashScreen } from './src/screens/AuthScreens';
-import { CoachScreen } from './src/screens/CoachScreen';
+import { CoachModal } from './src/screens/CoachScreen';
 import { ReflectScreen } from './src/screens/ReflectScreen';
 import { Sheets } from './src/screens/Sheets';
 import { TodayScreen } from './src/screens/TodayScreen';
@@ -45,19 +45,18 @@ function Root() {
 
   return (
     <>
-      <Screen>
-        <TopBar left={left} right={<CoachButton active={s.tab === 'coach'} onPress={() => s.goTab('coach')} />} />
+      <Screen edges={['left', 'right']}>
+        <TopBar left={left} right={<CoachButton onPress={s.openCoach} />} />
         <View style={{ flex: 1 }}>
           {s.tab === 'today' ? <TodayScreen s={s} /> : null}
-          {s.tab === 'coach' ? <CoachScreen s={s} /> : null}
           {s.tab === 'reflect' ? <ReflectScreen s={s} /> : null}
           {s.tab === 'you' ? <YouScreen s={s} /> : null}
         </View>
         <TabBar tab={s.tab} onChange={s.goTab} />
         <Toast message={s.toast} onDone={s.dismissToast} />
       </Screen>
-      <Sheets s={s} />
-      <StatusBar style="dark" />
+      {s.coachOpen ? <CoachModal s={s} /> : <Sheets s={s} />}
+      <StatusBar style="light" />
     </>
   );
 }

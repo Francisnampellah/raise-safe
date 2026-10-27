@@ -1,7 +1,9 @@
 import { useRef } from 'react';
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ArrowUp, ChatEmptyArt, CoachAvatar } from '../components/art';
-import { ErrorBanner, KeyboardView, PillButton } from '../components/ui';
+import { ErrorBanner, KeyboardView, PillButton, Screen, TopBar } from '../components/ui';
+import { Sheets } from './Sheets';
 import { emergencyTelUrl } from '../lib/emergency';
 import { c, F, shadow } from '../theme';
 import type { RaiseSafe } from '../state/useRaiseSafe';
@@ -66,12 +68,19 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
 
   return (
     <KeyboardView>
-      <View style={{ alignItems: 'flex-end', paddingTop: 6, paddingHorizontal: 20 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Urgent help" onPress={() => s.setSheet('urgent')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white, ...shadow.pill }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
-          <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>Urgent help</Text>
-        </Pressable>
-      </View>
+      <TopBar
+        left={
+          <Pressable accessibilityRole="button" accessibilityLabel="Close coach" onPress={s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
+            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Close</Text>
+          </Pressable>
+        }
+        right={
+          <Pressable accessibilityRole="button" accessibilityLabel="Urgent help" onPress={() => s.setSheet('urgent')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
+            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>Urgent help</Text>
+          </Pressable>
+        }
+      />
       {s.safetyMode ? (
         <View accessibilityRole="alert" style={{ gap: 12, marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 28, backgroundColor: c.dangerBg }}>
           <Text style={{ fontFamily: F.fre6, fontSize: 20, lineHeight: 26, color: c.redDark }}>If anyone may be in immediate danger, call your local emergency number now.</Text>
@@ -109,13 +118,6 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                 <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
                 <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
-                  {m.why && m.source ? (
-                    <View style={{ gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.butterSoft }}>
-                      <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.brown }}>Why this was suggested</Text>
-                      <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.navy }}>{m.why}</Text>
-                      <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>Source · {m.source}</Text>
-                    </View>
-                  ) : null}
                 </View>
               </View>
             ),
@@ -136,21 +138,22 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
 
       {s.conversationError ? <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}><ErrorBanner title={s.conversationError} /></View> : null}
 
-      {!empty ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 10 }}>
-          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.quickReply('completed', 'We completed today’s activity. What could we try next?')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.butter }}>
-            <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>We completed it</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.quickReply('helpful', 'The activity felt helpful. How can we build on it tomorrow?')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.sky }}>
-            <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>It was helpful</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.quickReply('not_a_fit', 'Today’s activity did not fit. Can you suggest a smaller option?')} style={{ height: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center', backgroundColor: c.white, borderWidth: 1.5, borderColor: c.outline }}>
-            <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>Not a fit today</Text>
-          </Pressable>
-        </ScrollView>
-      ) : null}
-
       <Composer s={s} />
     </KeyboardView>
+  );
+}
+
+/** The coach opens as a full-screen modal over the app rather than as a tab. */
+export function CoachModal({ s }: { s: RaiseSafe }) {
+  return (
+    <Modal visible={s.coachOpen} animationType="slide" onRequestClose={s.closeCoach} statusBarTranslucent>
+      <SafeAreaProvider>
+        <Screen edges={['left', 'right', 'bottom']}>
+          <CoachScreen s={s} />
+        </Screen>
+        {/* Sheets must live inside the modal to stack above it. */}
+        <Sheets s={s} />
+      </SafeAreaProvider>
+    </Modal>
   );
 }

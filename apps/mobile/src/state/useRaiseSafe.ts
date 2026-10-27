@@ -36,6 +36,7 @@ export function useRaiseSafe() {
 
   /* navigation */
   const [tab, setTab] = useState<AppTab>('today');
+  const [coachOpen, setCoachOpen] = useState(false);
   const [todayView, setTodayView] = useState<'overview' | 'plan'>('overview');
   const [reflectView, setReflectView] = useState<'checkin' | 'progress'>('checkin');
   const [youView, setYouView] = useState<'profile' | 'support'>('profile');
@@ -139,7 +140,7 @@ export function useRaiseSafe() {
   const resetAll = () => {
     resetChildData();
     setToken(null); setParentEmail(''); setChildren([]); setSelectedChildId(null); setSupportRequests([]); setReminder(null);
-    setTab('today'); setTodayView('overview'); setReflectView('checkin'); setYouView('profile'); setSheet(null); setWizardMode(null);
+    setTab('today'); setTodayView('overview'); setReflectView('checkin'); setYouView('profile'); setSheet(null); setWizardMode(null); setCoachOpen(false);
     setAwaitingCode(false); setCode('');
   };
 
@@ -212,6 +213,7 @@ export function useRaiseSafe() {
 
   /* ---------- children ---------- */
   const openWizard = (mode: 'create' | 'edit', step = 1) => {
+    setCoachOpen(false);
     if (mode === 'edit' && activeChild) {
       setChildName(activeChild.name); setChildAge(activeChild.age?.toString() ?? '');
       setChildInterests(activeChild.interests ?? ''); setChildChallenges(activeChild.challenges ?? ''); setChildGoals(activeChild.goals ?? '');
@@ -321,23 +323,20 @@ export function useRaiseSafe() {
     if (!text) { setConversationError('Write a short question or choose a quick reply.'); return; }
     if (text.length > 1000) { setConversationError('Keep your message to 1,000 characters or fewer.'); return; }
     setConversationSending(true); setConversationError('');
+    // Show the parent's message straight away so the thinking indicator appears after it, not before.
+    const pendingId = `pending-${Date.now()}`;
+    setMessages((list) => [...list, { id: pendingId, role: 'parent', content: text, source: null, why: null, createdAt: new Date().toISOString() }]);
+    setDraft('');
     try {
       const created = await sendConversationMessage(token, activeChild.id, text);
-      setMessages((list) => [...list, ...created]);
+      setMessages((list) => [...list.filter((m) => m.id !== pendingId), ...created]);
       if (created.some((m) => m.role === 'coach' && m.source === 'Safety escalation protocol')) setSafetyMode(true);
-      setDraft('');
-    } catch (error) { setConversationError(message(error, 'Could not send your message')); }
+    } catch (error) {
+      setMessages((list) => list.filter((m) => m.id !== pendingId));
+      setDraft(text);
+      setConversationError(message(error, 'Could not send your message'));
+    }
     finally { setConversationSending(false); }
-  };
-
-  const quickReply = async (status: ActivityFeedbackStatus, text: string) => {
-    if (!token || !activeChild) return;
-    try {
-      const saved = await createActivityFeedback(token, activeChild.id, { status });
-      setFeedback((list) => [saved, ...list]);
-      void loadProgress(activeChild.id, token);
-    } catch (error) { setConversationError(message(error, 'Could not save activity feedback')); }
-    await sendMessage(text);
   };
 
   /* ---------- reflect ---------- */
@@ -399,7 +398,10 @@ export function useRaiseSafe() {
     finally { setSupportSending(false); }
   };
 
-  const openSupport = () => { setSheet(null); setTab('you'); setYouView('support'); };
+  const openSupport = () => { setSheet(null); setCoachOpen(false); setTab('you'); setYouView('support'); };
+
+  const openCoach = () => setCoachOpen(true);
+  const closeCoach = () => setCoachOpen(false);
 
   const goTab = (next: AppTab) => {
     setTab(next);
@@ -413,11 +415,11 @@ export function useRaiseSafe() {
     restoring, email, setEmail, code, setCode, awaitingCode, authBusy, authError, sessionExpired, resendIn, token, parentEmail,
     sendCode, verifyCode, useDifferentEmail, signOut,
     children, activeChild, selectChild,
-    tab, goTab, todayView, setTodayView, reflectView, setReflectView, youView, setYouView, sheet, setSheet, toast, dismissToast,
+    tab, goTab, coachOpen, openCoach, closeCoach, todayView, setTodayView, reflectView, setReflectView, youView, setYouView, sheet, setSheet, toast, dismissToast,
     wizardMode, wizardStep, setWizardStep, childName, setChildName, childAge, setChildAge, childInterests, setChildInterests, childChallenges, setChildChallenges, childGoals, setChildGoals,
     wizardError, wizardBusy, openWizard, closeWizard, saveChild,
     guidance, guidanceError, guidanceLoading, makePlan, feedback, feedbackLoading, feedbackError, feedbackNote, setFeedbackNote, feedbackStatus, feedbackSending, feedbackSaved, sendFeedback,
-    messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, quickReply, setSafetyMode,
+    messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, setSafetyMode,
     checkIns, reflectStep, setReflectStep, wins, setWins, challenge, setChallenge, nextStep, setNextStep, reflectSaving, reflectError, saveReflection,
     reminder, reminderSaving, saveReminder, progress, progressLoading, progressError, loadProgress,
     memories, memoryCategory, setMemoryCategory, memoryNote, setMemoryNote, memorySaving, memoryError, saveMemory, removeMemory,

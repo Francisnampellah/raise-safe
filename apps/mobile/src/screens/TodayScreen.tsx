@@ -102,7 +102,7 @@ function Overview({ s }: { s: RaiseSafe }) {
       </View>
       <Hero name={child.name} hasPlan={!!s.guidance} onPlan={() => s.setTodayView('plan')} />
       <View style={{ flexDirection: 'row', gap: 12, paddingTop: 14, paddingHorizontal: 16 }}>
-        <Tile bg={c.butter} title="Talk it through" subtitle={`Your coach remembers ${child.name}`} art={<ChatTileArt />} onPress={() => s.goTab('coach')} />
+        <Tile bg={c.butter} title="Talk it through" subtitle={`Your coach remembers ${child.name}`} art={<ChatTileArt />} onPress={s.openCoach} />
         <Tile bg={c.sky} title="Weekly check-in" subtitle={weekday ? `${weekday} · about 2 minutes` : 'About 2 minutes'} art={<MoonTileArt />} onPress={() => { s.setReflectView('checkin'); s.goTab('reflect'); }} />
       </View>
       {!hasGoal ? (

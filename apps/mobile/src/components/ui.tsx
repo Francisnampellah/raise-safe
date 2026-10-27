@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { c, F, shadow } from '../theme';
 import { Avatar, CheckIcon, ChevronDown, ChevronLeft, PlusIcon, TabIcon } from './art';
 
-export type AppTab = 'today' | 'coach' | 'reflect' | 'you';
+export type AppTab = 'today' | 'reflect' | 'you';
 
 /* ---------- Screen frame ---------- */
-export function Screen({ children, background = c.cream }: { children: ReactNode; background?: string }) {
+export function Screen({ children, background = c.cream, edges }: { children: ReactNode; background?: string; edges?: Edge[] }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: background }}>
+    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: background }}>
       {children}
     </SafeAreaView>
   );
@@ -116,24 +116,25 @@ export function AddChildChip({ onPress }: { onPress: () => void }) {
 }
 
 /** Opens the Coach chat from any screen. Highlighted while Coach is open. */
-export function CoachButton({ active, onPress }: { active: boolean; onPress: () => void }) {
+export function CoachButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Coach"
-      accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={[s.topPill, { gap: 8, paddingHorizontal: 16, backgroundColor: active ? c.yellow : c.white }]}
+      style={[s.topPill, { gap: 8, paddingHorizontal: 16 }]}
     >
-      <TabIcon name="coach" color={c.navy} active={active} />
+      <TabIcon name="coach" color={c.navy} active={false} />
       <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Coach</Text>
     </Pressable>
   );
 }
 
 export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+  const { top } = useSafeAreaInsets();
+  // Blue band that runs up under the status bar.
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: top + 12, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: c.blue }}>
       {left}
       <View style={{ flex: 1 }} />
       {right}
@@ -159,15 +160,17 @@ export function SegTabs<T extends string>({ options, value, onChange }: { option
 
 /* ---------- Bottom tab bar ---------- */
 // Coach is reached from the top bar, so it has no tab; none is highlighted while it is open.
-const tabs: { id: Exclude<AppTab, 'coach'>; label: string }[] = [
+const tabs: { id: AppTab; label: string }[] = [
   { id: 'today', label: 'Today' },
   { id: 'reflect', label: 'Reflect' },
   { id: 'you', label: 'You' },
 ];
 
 export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) => void }) {
+  const { bottom } = useSafeAreaInsets();
+  // Docked flush to the screen edges; the bar's own background fills the bottom safe area.
   return (
-    <View accessibilityRole="tablist" style={[{ flexDirection: 'row', marginHorizontal: 16, marginBottom: 18, padding: 6, borderRadius: 28, backgroundColor: c.white }, shadow.nav]}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 + bottom, backgroundColor: c.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.handle }}>
       {tabs.map((t) => {
         const on = t.id === tab;
         const color = on ? c.navy : c.gray;
