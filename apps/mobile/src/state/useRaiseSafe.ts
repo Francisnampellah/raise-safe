@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory,
-  getActivityFeedback, getChildMemories, getChildProgress, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns,
+  deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, getChildProgress, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns,
   getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode,
   type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage,
-  type DailyGuidance, type SupportRequest, type WeeklyCheckIn, type WeeklyReminderPreference,
+  type DailyGuidance, type DevelopmentalStage, type SupportRequest, type TrackedBehavior, type WeeklyCheckIn, type WeeklyReminderPreference,
 } from '../lib/api';
 import { clearSession, loadSession, saveSession } from '../features/auth/session';
 import type { AppTab } from '../components/ui';
@@ -91,6 +91,7 @@ export function useRaiseSafe() {
 
   /* you */
   const [memories, setMemories] = useState<ChildMemory[]>([]);
+  const [development, setDevelopment] = useState<{ stage: DevelopmentalStage | null; behaviors: TrackedBehavior[] }>({ stage: null, behaviors: [] });
   const [memoryCategory, setMemoryCategory] = useState<ChildMemory['category']>('preference');
   const [memoryNote, setMemoryNote] = useState('');
   const [memorySaving, setMemorySaving] = useState(false);
@@ -128,13 +129,14 @@ export function useRaiseSafe() {
     void loadConversation(childId, t);
     void loadProgress(childId, t);
     void getWeeklyCheckIns(t, childId).then(setCheckIns).catch(() => setReflectError('Could not load earlier weeks.'));
+    void getDevelopment(t, childId).then(setDevelopment).catch(() => undefined);
     void getChildMemories(t, childId).then(setMemories).catch(() => setMemoryError('Could not load saved memories.'));
   }, [loadFeedback, loadConversation, loadProgress]);
 
   const resetChildData = () => {
     setGuidance(null); setGuidanceError(''); setFeedback([]); setFeedbackNote(''); setFeedbackStatus(null); setFeedbackSaved(false);
     setMessages([]); setDraft(''); setConversationError(''); setSafetyMode(false);
-    setCheckIns([]); setProgress(null); setMemories([]);
+    setCheckIns([]); setProgress(null); setMemories([]); setDevelopment({ stage: null, behaviors: [] });
     setReflectStep(1); setWins(''); setChallenge(''); setNextStep('');
   };
 
@@ -339,6 +341,9 @@ export function useRaiseSafe() {
       if (attachments.some((a) => a.type === 'progress')) void loadProgress(activeChild.id, token);
       // The coach can save a memory or log feedback mid-chat; refresh those lists so other tabs match.
       if (attachments.some((a) => a.type === 'saved' && a.kind === 'memory')) void getChildMemories(token, activeChild.id).then(setMemories).catch(() => undefined);
+      if (attachments.some((a) => a.type === 'saved' && (a.kind === 'behavior' || a.kind === 'profile'))) void getDevelopment(token, activeChild.id).then(setDevelopment).catch(() => undefined);
+      // Profile edits can be for any child, so reload the whole family.
+      if (attachments.some((a) => a.type === 'saved' && a.kind === 'profile')) void getChildren(token).then(setChildren).catch(() => undefined);
       if (attachments.some((a) => a.type === 'saved' && a.kind === 'feedback')) { void loadFeedback(activeChild.id, token); void loadProgress(activeChild.id, token); }
       if (created.some((m) => m.role === 'coach' && m.source === 'Safety escalation protocol')) setSafetyMode(true);
     } catch (error) {
@@ -388,6 +393,12 @@ export function useRaiseSafe() {
     finally { setMemorySaving(false); }
   };
 
+  const removeBehavior = async (id: string) => {
+    if (!token || !activeChild) return;
+    try { await deleteBehavior(token, activeChild.id, id); setDevelopment((value) => ({ ...value, behaviors: value.behaviors.filter((item) => item.id !== id) })); }
+    catch (error) { setToast(message(error, 'Could not remove behavior')); }
+  };
+
   const removeMemory = async (id: string) => {
     if (!token || !activeChild) return;
     try { await deleteChildMemory(token, activeChild.id, id); setMemories((list) => list.filter((m) => m.id !== id)); }
@@ -432,7 +443,7 @@ export function useRaiseSafe() {
     messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, setSafetyMode,
     checkIns, reflectStep, setReflectStep, wins, setWins, challenge, setChallenge, nextStep, setNextStep, reflectSaving, reflectError, saveReflection,
     reminder, reminderSaving, saveReminder, progress, progressLoading, progressError, loadProgress,
-    memories, memoryCategory, setMemoryCategory, memoryNote, setMemoryNote, memorySaving, memoryError, saveMemory, removeMemory,
+    development, removeBehavior, memories, memoryCategory, setMemoryCategory, memoryNote, setMemoryNote, memorySaving, memoryError, saveMemory, removeMemory,
     supportRequests, supportMessage, setSupportMessage, supportSending, supportError, sendSupport, openSupport, deleting, confirmDelete,
   };
 }

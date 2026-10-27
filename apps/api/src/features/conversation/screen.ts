@@ -1,47 +1,130 @@
+import { BEHAVIOR_STATUSES, type BehaviorStatus } from '../behavior/service';
 import { FEEDBACK_STATUSES, MEMORY_CATEGORIES, type ChatModelProvider } from './responder';
+
+export const PROFILE_GENDERS = ['girl', 'boy', 'non_binary'] as const;
+export const PROFILE_TEXT_FIELDS = ['interests', 'challenges', 'goals'] as const;
+
+export type ProfileUpdate =
+  | { child: string; field: 'age'; value: number }
+  | { child: string; field: 'gender'; value: (typeof PROFILE_GENDERS)[number] }
+  | { child: string; field: (typeof PROFILE_TEXT_FIELDS)[number]; value: string; mode: 'add' | 'replace' };
 
 export type MessageScreen = {
   /** Someone may be in immediate danger or serious risk. */
   urgent: boolean;
-  /** A lasting fact about the child worth remembering. */
-  memory: { category: (typeof MEMORY_CATEGORIES)[number]; note: string } | null;
+  /** A lasting fact about a child worth remembering. `child` is the first name the parent used, if any. */
+  memory: { category: (typeof MEMORY_CATEGORIES)[number]; note: string; child?: string } | null;
   /** How a plan or activity went, as the parent described it. */
   feedback: { status: (typeof FEEDBACK_STATUSES)[number]; note?: string } | null;
+  /** Changes the parent stated to any child's saved profile. */
+  profile: ProfileUpdate[];
+  /** Behaviour patterns the parent described, to track over time. */
+  behaviors: BehaviorUpdate[];
 };
 
+export type BehaviorUpdate = { child: string; label: string; status: BehaviorStatus; note?: string };
+
 const SCREEN_PROMPT = `You screen each message a parent sends to a parenting coach app. Reply with only a JSON object:
-{"urgent": boolean, "memory": null or {"category": "preference"|"strength"|"routine"|"strategy", "note": string}, "feedback": null or {"status": "completed"|"skipped"|"helpful"|"not_a_fit", "note": string}}
+{"urgent": boolean,
+ "memory": null or {"category": "preference"|"strength"|"routine"|"strategy", "note": string, "child": string or null},
+ "feedback": null or {"status": "completed"|"skipped"|"helpful"|"not_a_fit", "note": string},
+ "profile": [ {"child": string, "field": "age"|"gender"|"interests"|"challenges"|"goals", "value": string or number, "mode": "add"|"replace"} ],
+ "behaviors": [ {"child": string, "label": string, "status": "emerging"|"ongoing"|"improving"|"resolved", "note": string} ]}
 
-urgent: true only if the message suggests someone may be in immediate danger or serious risk right now: suicide or self-harm (the parent, the child or anyone else), abuse or violence, a child being unsafe, a medical emergency, or a threat to hurt someone. Ordinary stress, anger, exhaustion, tantrums, siblings hitting, and figures of speech ("I could kill him for that mess") are NOT urgent.
+urgent: true only if the message suggests someone may be in immediate danger or serious risk right now: suicide or self-harm (the parent, a child or anyone else), abuse or violence, a child being unsafe, a medical emergency, or a threat to hurt someone. Ordinary stress, anger, exhaustion, tantrums, siblings hitting, and figures of speech ("I could kill him for that mess") are NOT urgent.
 
-memory: only when the parent states a lasting fact about the child that would help future coaching (something they love, fear or dislike, a strength, a routine, or a strategy that works). Write one short note in plain words. Not for moods, one-off events, today's struggle the parent is describing, questions, requests for help, or anything about the parent alone. It must be something that will still be true next month. When unsure, null.
+memory: only when the parent states a lasting fact about a child that would help future coaching: a fear or dislike, a strength, a routine, or a strategy that works. One short note in plain words, and "child" is the child's first name if the parent named one, otherwise null. Not for moods, one-off events, today's struggle the parent is describing, questions, requests for help, or anything about the parent alone. It must still be true next month. Do not record something that belongs in the profile below. When unsure, null.
 
-feedback: only when the parent reports how a plan, idea or activity went: completed (they did it), skipped (they did not), helpful (it worked), not_a_fit (it did not suit them). Only when a plan from the coach is mentioned below and the parent is clearly talking about it. A good day or a general win is not feedback. Add a short note if they gave detail. Otherwise null.`;
+feedback: only when the parent reports how a plan, idea or activity went: completed (they did it), skipped (they did not), helpful (it worked), not_a_fit (it did not suit them). Only when a plan from the coach is mentioned below and the parent is clearly talking about it. A good day or a general win is not feedback. Add a short note if they gave detail. Otherwise null.
+
+profile: edits to a child's saved profile that the parent clearly states. Use the child's first name exactly as listed under "Children". Fields: age (a whole number, when they say a child is now or has turned an age), gender (girl, boy or non_binary, only when stated outright), interests (something the child loves or is into), challenges (an ongoing difficulty), goals (something the parent wants to work on). Only record challenges or goals when the parent explicitly asks to update, add, note or change them ("add that...", "please note...", "update her goals to..."). Describing a difficulty while asking for help is NOT such a request. Age, gender and interests can be recorded when simply stated. Use mode "add" to add to what is saved, and "replace" only when the parent says it has changed or corrects it ("not into X anymore", "actually it's Y"). Give at most 3 entries. Never invent a child that is not listed. If the message names no child, it is about the child this chat is for (given below). A profile change must be a stable fact the parent states about a specific child. What happened today, a recent incident, a mood, or a problem shared by several children is NOT a profile change. When unsure, [].
+
+behaviors: recurring behaviour patterns the parent describes, so progress can be tracked over time. Use the child's first name (or the chat's child if none is named). label is 2 to 4 plain lowercase words such as "bedtime resistance" or "hitting siblings"; if the pattern matches one already tracked for that child (listed below), reuse that exact label. status: emerging (newly noticed, started recently), ongoing (keeps happening), improving (happening less or getting easier), resolved (stopped or no longer a problem). note is one short detail. Record a behaviour only when the parent describes something that repeats or has changed over time, not a single incident, and not an ordinary good or bad day. Give at most 2 entries. When unsure, [].`;
 
 const clean = (value: unknown, maximum: number) => (typeof value === 'string' ? value.trim().slice(0, maximum) : '');
 
+function parseProfile(raw: unknown): ProfileUpdate[] {
+  if (!Array.isArray(raw)) return [];
+  const updates: ProfileUpdate[] = [];
+  for (const entry of raw.slice(0, 3)) {
+    const child = clean(entry?.child, 80);
+    if (!child) continue;
+    if (entry.field === 'age') {
+      const age = Number(entry.value);
+      if (Number.isInteger(age) && age >= 0 && age <= 25) updates.push({ child, field: 'age', value: age });
+    } else if (entry.field === 'gender') {
+      const gender = PROFILE_GENDERS.find((item) => item === entry.value);
+      if (gender) updates.push({ child, field: 'gender', value: gender });
+    } else if (PROFILE_TEXT_FIELDS.some((item) => item === entry.field)) {
+      const value = clean(entry.value, 300);
+      if (value) updates.push({ child, field: entry.field, value, mode: entry.mode === 'replace' ? 'replace' : 'add' });
+    }
+  }
+  return updates;
+}
+
+function parseBehaviors(raw: unknown): BehaviorUpdate[] {
+  if (!Array.isArray(raw)) return [];
+  const updates: BehaviorUpdate[] = [];
+  for (const entry of raw.slice(0, 2)) {
+    const label = clean(entry?.label, 60).toLowerCase();
+    const status = BEHAVIOR_STATUSES.find((item) => item === entry?.status);
+    const note = clean(entry?.note, 200);
+    if (label && status) updates.push({ child: clean(entry.child, 80), label, status, ...(note ? { note } : {}) });
+  }
+  return updates;
+}
+
 /**
  * One cheap model pass that runs alongside the coach's reply. It acts as a second opinion on safety
- * (catching phrasing the keyword check misses) and picks out facts and outcomes worth recording.
- * It fails open: any error means nothing is flagged or saved.
+ * (catching phrasing the keyword check misses), picks out facts and outcomes worth recording, and
+ * notices edits to any child's profile. It fails open: any error means nothing is flagged or saved.
  */
-export async function screenMessage(provider: ChatModelProvider, message: string, options: { recent?: string[]; lastPlan?: string | null } = {}): Promise<MessageScreen> {
-  const none: MessageScreen = { urgent: false, memory: null, feedback: null };
+export async function screenMessage(
+  provider: ChatModelProvider,
+  message: string,
+  options: { recent?: string[]; lastPlan?: string | null; children?: string[]; activeChild?: string; tracked?: Record<string, string[]> } = {},
+): Promise<MessageScreen> {
+  const none: MessageScreen = { urgent: false, memory: null, feedback: null, profile: [], behaviors: [] };
   try {
     const recent = options.recent?.length ? `Recent messages from the parent:\n${options.recent.map((text) => `- ${text.slice(0, 300)}`).join('\n')}\n\n` : '';
     const plan = options.lastPlan ? `The coach's latest plan suggested: ${options.lastPlan.slice(0, 240)}\n\n` : 'The coach has not given a plan yet, so feedback must be null.\n\n';
-    const result = await provider.generate({ system: SCREEN_PROMPT, prompt: `${recent}${plan}Latest message:\n${message}`, temperature: 0, maxTokens: 200, json: true });
+    const children = options.children?.length ? `Children: ${options.children.join(', ')}\nThis chat is for: ${options.activeChild ?? options.children[0]}\n\n` : 'Children: none listed, so profile must be [].\n\n';
+    const trackedLines = Object.entries(options.tracked ?? {}).filter(([, labels]) => labels.length).map(([name, labels]) => `${name}: ${labels.join(', ')}`);
+    const tracked = trackedLines.length ? `Behaviours already tracked:\n${trackedLines.join('\n')}\n\n` : '';
+    const result = await provider.generate({ system: SCREEN_PROMPT, prompt: `${children}${tracked}${recent}${plan}Latest message:\n${message}`, temperature: 0, maxTokens: 300, json: true });
     const parsed = JSON.parse(/\{[\s\S]*\}/.exec(result.text)?.[0] ?? '{}') as Record<string, any>;
     const category = MEMORY_CATEGORIES.find((item) => item === parsed.memory?.category);
     const memoryNote = clean(parsed.memory?.note, 200);
+    const memoryChild = clean(parsed.memory?.child, 80);
     const status = FEEDBACK_STATUSES.find((item) => item === parsed.feedback?.status);
     const feedbackNote = clean(parsed.feedback?.note, 300);
     return {
       urgent: parsed.urgent === true,
-      memory: category && memoryNote ? { category, note: memoryNote } : null,
+      memory: category && memoryNote ? { category, note: memoryNote, ...(memoryChild ? { child: memoryChild } : {}) } : null,
       feedback: status ? { status, ...(feedbackNote ? { note: feedbackNote } : {}) } : null,
+      profile: parseProfile(parsed.profile),
+      behaviors: parseBehaviors(parsed.behaviors),
     };
   } catch {
     return none;
   }
+}
+
+/** Finds a child by first name, case-insensitively. Returns undefined when the name is missing or ambiguous. */
+export function findChildByName<T extends { name: string }>(children: T[], spoken: string): T | undefined {
+  const target = spoken.trim().toLowerCase();
+  if (!target) return undefined;
+  const matches = children.filter((child) => child.name.trim().toLowerCase() === target || child.name.trim().split(/\s+/)[0]?.toLowerCase() === target);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Applies one stated edit to a saved profile value, returning the column changes and a short description. */
+export function applyProfileUpdate(current: { age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null }, update: ProfileUpdate): { changes: Record<string, unknown>; text: string } | null {
+  if (update.field === 'age') return current.age === update.value ? null : { changes: { age: update.value }, text: `age ${update.value}` };
+  if (update.field === 'gender') return current.gender === update.value ? null : { changes: { gender: update.value }, text: update.value.replace('_', '-') };
+  const existing = current[update.field]?.trim() ?? '';
+  if (update.mode === 'add' && existing.toLowerCase().includes(update.value.toLowerCase())) return null;
+  const next = (update.mode === 'add' && existing ? `${existing}, ${update.value}` : update.value).slice(0, 500);
+  return { changes: { [update.field]: next }, text: `${update.field}: ${update.value}` };
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { screenMessage } from './screen';
-import { coachResponder, summarizeConversation, turnGuidance, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
+import { developmentalStage, stageChange } from '../development/stage';
+import { trendOf } from '../behavior/service';
+import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
+import { coachResponder, summarizeConversation, turnGuidance, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
 
 const context = {
   name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
@@ -151,16 +153,16 @@ describe('coachResponder', () => {
     it('screens each message for urgency, lasting facts and plan outcomes', async () => {
       const replies = (json: string): ChatModelProvider => ({ async generate(value) { expect(value.json).toBe(true); return { text: json }; } });
       const found = await screenMessage(replies('{"urgent":false,"memory":{"category":"strategy","note":"A night light helps"},"feedback":{"status":"helpful","note":"bath went well"}}'), 'a night light helps and the bath idea worked');
-      expect(found).toEqual({ urgent: false, memory: { category: 'strategy', note: 'A night light helps' }, feedback: { status: 'helpful', note: 'bath went well' } });
+      expect(found).toEqual({ urgent: false, memory: { category: 'strategy', note: 'A night light helps' }, feedback: { status: 'helpful', note: 'bath went well' }, profile: [], behaviors: [] });
 
       expect((await screenMessage(replies('{"urgent":true,"memory":null,"feedback":null}'), 'they would be better off without me')).urgent).toBe(true);
     });
 
     it('ignores invalid screen output and fails open on errors', async () => {
       const junk = await screenMessage({ async generate() { return { text: '{"urgent":"yes","memory":{"category":"secrets","note":"x"},"feedback":{"status":"amazing"}}' }; } }, 'hello');
-      expect(junk).toEqual({ urgent: false, memory: null, feedback: null });
-      expect(await screenMessage({ async generate() { throw new Error('down'); } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null });
-      expect(await screenMessage({ async generate() { return { text: 'not json' }; } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null });
+      expect(junk).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [] });
+      expect(await screenMessage({ async generate() { throw new Error('down'); } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [] });
+      expect(await screenMessage({ async generate() { return { text: 'not json' }; } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [] });
     });
   });
 
@@ -183,6 +185,95 @@ describe('coachResponder', () => {
       const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
       await coachResponder.reply('ok thanks', { ...context, history: asked(1) }, provider);
       expect(system).toContain('For this reply:');
+    });
+  });
+
+  describe('fallback model', () => {
+    it('answers from the backup model when the primary fails, without tools', async () => {
+      let seen: NormalizedChatRequest | undefined;
+      const primary: ChatModelProvider = { async generate() { throw new Error('quota exceeded'); } };
+      const backup: ChatModelProvider = { async generate(value) { seen = value; return { text: 'From the backup.' }; } };
+      const reply = await coachResponder.reply('hello', context, withFallback(primary, backup));
+      expect(reply.content).toBe('From the backup.');
+      expect(seen?.tools).toBeUndefined();
+      expect(seen?.toolRounds).toBeUndefined();
+    });
+
+    it('does not use the backup for JSON screening calls', async () => {
+      const primary: ChatModelProvider = { async generate() { throw new Error('down'); } };
+      const backup: ChatModelProvider = { async generate() { return { text: 'nope' }; } };
+      await expect(withFallback(primary, backup).generate({ system: 's', prompt: 'p', temperature: 0, maxTokens: 10, json: true })).rejects.toThrow('down');
+    });
+  });
+
+  describe('development and behaviour tracking', () => {
+    it('maps ages to developmental stages and spots a move to a new one', () => {
+      expect(developmentalStage(2)?.label).toBe('Toddler');
+      expect(developmentalStage(5)?.label).toBe('Preschool');
+      expect(developmentalStage(7)?.label).toBe('Early school age');
+      expect(developmentalStage(15)?.label).toBe('Teen');
+      expect(developmentalStage(null)).toBeNull();
+      expect(developmentalStage(40)).toBeNull();
+      expect(stageChange(5, 6)?.label).toBe('Early school age');
+      expect(stageChange(6, 7)).toBeNull();
+      expect(stageChange(null, 7)).toBeNull();
+    });
+
+    it('works out whether a behaviour is getting better or worse', () => {
+      const event = (status: 'emerging' | 'ongoing' | 'improving' | 'resolved') => ({ status, note: null, createdAt: '' });
+      expect(trendOf({ status: 'emerging', history: [event('emerging')] })).toBe('new');
+      expect(trendOf({ status: 'improving', history: [event('ongoing'), event('improving')] })).toBe('better');
+      expect(trendOf({ status: 'ongoing', history: [event('emerging'), event('ongoing')] })).toBe('worse');
+      expect(trendOf({ status: 'ongoing', history: [event('ongoing'), event('ongoing')] })).toBe('steady');
+    });
+
+    it('gives the coach the stage and the tracked behaviours', async () => {
+      let system = '';
+      const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
+      await coachResponder.reply('hi', { ...context, age: 3, behaviors: [{ label: 'bedtime resistance', status: 'improving', trend: 'better' }, { label: 'hitting', status: 'ongoing', trend: 'worse' }] }, provider);
+      expect(system).toContain('Developmental stage: Toddler (ages 2 to 3)');
+      expect(system).toContain('bedtime resistance (improving, getting better)');
+      expect(system).toContain('hitting (ongoing, getting worse)');
+    });
+
+    it('reads behaviour entries from the screen and drops invalid ones', async () => {
+      const json = '{"urgent":false,"memory":null,"feedback":null,"profile":[],"behaviors":[{"child":"Zuri","label":"Bedtime Resistance","status":"improving","note":"fewer fights"},{"child":"Zuri","label":"x","status":"amazing"},{"child":"Zuri","label":"","status":"ongoing"}]}';
+      const screened = await screenMessage({ async generate() { return { text: json }; } }, 'bedtime is getting easier', { children: ['Zuri'], tracked: { Zuri: ['bedtime resistance'] } });
+      expect(screened.behaviors).toEqual([{ child: 'Zuri', label: 'bedtime resistance', status: 'improving', note: 'fewer fights' }]);
+    });
+  });
+
+  describe('several children', () => {
+    const family = [{ name: 'Amani Joseph' }, { name: 'Zuri' }, { name: 'Zuri' }];
+
+    it('shows the other children to the coach', async () => {
+      let system = '';
+      const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
+      await coachResponder.reply('how is zuri?', { ...context, siblings: [{ name: 'Zuri Joseph', age: 4, gender: 'girl', interests: 'bananas', challenges: 'naps', goals: null }] }, provider);
+      expect(system).toContain('Another child in the family: Zuri (age 4; she/her; loves bananas; finding hard: naps)');
+      expect(system).not.toContain('Joseph');
+    });
+
+    it('matches children by first name and refuses ambiguous names', () => {
+      expect(findChildByName(family, 'amani')).toEqual({ name: 'Amani Joseph' });
+      expect(findChildByName(family, 'Zuri')).toBeUndefined();
+      expect(findChildByName(family, 'Neema')).toBeUndefined();
+    });
+
+    it('parses stated profile edits and drops invalid ones', async () => {
+      const json = '{"urgent":false,"memory":null,"feedback":null,"profile":[{"child":"Zuri","field":"age","value":6},{"child":"Zuri","field":"interests","value":"chess","mode":"add"},{"child":"Zuri","field":"age","value":99},{"child":"Zuri","field":"gender","value":"robot"},{"child":"","field":"goals","value":"x"},{"child":"Zuri","field":"name","value":"Bob"}]}';
+      const screened = await screenMessage({ async generate() { return { text: json }; } }, 'Zuri turned 6 and loves chess', { children: ['Amani', 'Zuri'] });
+      expect(screened.profile).toEqual([{ child: 'Zuri', field: 'age', value: 6 }, { child: 'Zuri', field: 'interests', value: 'chess', mode: 'add' }]);
+    });
+
+    it('adds to or replaces saved profile text and skips no-ops', () => {
+      const current = { age: 5, gender: 'girl', interests: 'bananas', challenges: null, goals: null };
+      expect(applyProfileUpdate(current, { child: 'Zuri', field: 'interests', value: 'chess', mode: 'add' })?.changes).toEqual({ interests: 'bananas, chess' });
+      expect(applyProfileUpdate(current, { child: 'Zuri', field: 'interests', value: 'chess', mode: 'replace' })?.changes).toEqual({ interests: 'chess' });
+      expect(applyProfileUpdate(current, { child: 'Zuri', field: 'interests', value: 'Bananas', mode: 'add' })).toBeNull();
+      expect(applyProfileUpdate(current, { child: 'Zuri', field: 'age', value: 5 })).toBeNull();
+      expect(applyProfileUpdate(current, { child: 'Zuri', field: 'age', value: 6 })?.changes).toEqual({ age: 6 });
+      expect(applyProfileUpdate(current, { child: 'Zuri', field: 'challenges', value: 'naps', mode: 'add' })?.changes).toEqual({ challenges: 'naps' });
     });
   });
 

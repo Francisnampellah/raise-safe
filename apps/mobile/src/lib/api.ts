@@ -72,7 +72,7 @@ export type ChildProgress = { activityUpdates: number; completedActivities: numb
 export type ChatAttachment =
   | { type: 'plan'; plan: DailyGuidance }
   | { type: 'progress'; progress: ChildProgress }
-  | { type: 'saved'; kind: 'memory' | 'feedback'; text: string };
+  | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior'; text: string };
 
 export type ConversationMessage = {
   id: string;
@@ -186,6 +186,28 @@ export async function deleteChild(token: string, childId: string) {
   if (!response.ok) {
     const body = await response.json() as { error?: unknown };
     throw new Error(apiError(body.error, 'Could not delete child profile'));
+  }
+}
+
+export type DevelopmentalStage = { key: string; label: string; ages: string; summary: string; typical: string[]; helps: string[] };
+export type BehaviorStatus = 'emerging' | 'ongoing' | 'improving' | 'resolved';
+export type TrackedBehavior = {
+  id: string; label: string; status: BehaviorStatus; note: string | null; mentions: number; firstSeenAt: string; updatedAt: string;
+  trend: 'better' | 'worse' | 'steady' | 'new'; history: { status: BehaviorStatus; note: string | null; createdAt: string }[];
+};
+
+export async function getDevelopment(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/development`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: unknown; stage?: DevelopmentalStage | null; behaviors?: TrackedBehavior[] };
+  if (!response.ok || !body.behaviors) throw new Error(apiError(body.error, 'Could not load development'));
+  return { stage: body.stage ?? null, behaviors: body.behaviors };
+}
+
+export async function deleteBehavior(token: string, childId: string, behaviorId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/behaviors/${behaviorId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) {
+    const body = await response.json() as { error?: unknown };
+    throw new Error(apiError(body.error, 'Could not remove behavior'));
   }
 }
 

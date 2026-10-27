@@ -157,10 +157,63 @@ function CheckIn({ s }: { s: RaiseSafe }) {
   );
 }
 
+const statusStyle = {
+  emerging: { label: 'Emerging', bg: c.butter },
+  ongoing: { label: 'Ongoing', bg: c.sky },
+  improving: { label: 'Improving', bg: c.hill },
+  resolved: { label: 'Resolved', bg: c.track },
+} as const;
+const trendText = { better: 'Getting better', worse: 'Needs attention', steady: 'Steady', new: 'Just noticed' } as const;
+
+function StageCard({ s }: { s: RaiseSafe }) {
+  const stage = s.development.stage;
+  if (!stage || !s.activeChild) return null;
+  return (
+    <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+      <Text style={t.eyebrow}>{s.activeChild.name}’s stage · ages {stage.ages}</Text>
+      <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{stage.label}</Text>
+      <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.navy }}>{stage.summary}</Text>
+      <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray, paddingTop: 4 }}>Common at this stage</Text>
+      {stage.typical.slice(0, 4).map((item) => (
+        <Text key={item} style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.navy }}>• {item}</Text>
+      ))}
+      <Text style={{ fontFamily: F.fig4, fontSize: 12, color: c.gray, paddingTop: 4 }}>General guide only. Every child grows at their own pace; this is not an assessment.</Text>
+    </View>
+  );
+}
+
+function BehaviorsCard({ s }: { s: RaiseSafe }) {
+  const behaviors = s.development.behaviors;
+  if (!behaviors.length) return null;
+  return (
+    <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+      <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Behaviours we’re tracking</Text>
+      <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>Picked up from your chats. Remove anything that isn’t right.</Text>
+      {behaviors.map((behavior) => {
+        const look = statusStyle[behavior.status];
+        return (
+          <View key={behavior.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy, textTransform: 'capitalize' }}>{behavior.label}</Text>
+              <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{trendText[behavior.trend]} · since {shortDate(behavior.firstSeenAt)}</Text>
+            </View>
+            <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: look.bg }}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.navy }}>{look.label}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${behavior.label}`} onPress={() => void s.removeBehavior(behavior.id)} hitSlop={8} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cream }}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 16, color: c.gray }}>×</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function Progress({ s }: { s: RaiseSafe }) {
   const child = s.activeChild;
   const p = s.progress;
-  const hasData = !!p && p.activityUpdates + p.weeklyCheckIns + p.savedMemories > 0;
+  const hasData = !!p && p.activityUpdates + p.weeklyCheckIns + p.savedMemories + s.development.behaviors.length > 0;
   const [now] = useState(() => Date.now());
 
   if (!child) {
@@ -216,6 +269,8 @@ function Progress({ s }: { s: RaiseSafe }) {
         <Text accessibilityRole="header" style={{ maxWidth: 230, fontFamily: F.fre6, fontSize: 26, lineHeight: 29.9, color: c.white }}>A private look at what you’ve noticed.</Text>
         <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.skyPale }}>Not a score or diagnosis.</Text>
       </View>
+      <StageCard s={s} />
+      <BehaviorsCard s={s} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tiles.map((tile) => (
           <View key={tile.label} style={[{ width: '48.4%', gap: 4, padding: 16, borderRadius: 24, backgroundColor: tile.bg }, tile.bg === c.white && shadow.card]}>

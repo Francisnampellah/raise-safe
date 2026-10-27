@@ -6,7 +6,9 @@ import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
 import { coachResponder, createConfiguredProvider, createGeminiProvider, summarizeConversation, type ChatAttachment, type CoachingContext } from './responder';
 import { createSafetyEscalationReply, isUrgentSafetyConcern } from '../safety/escalation';
-import { screenMessage } from './screen';
+import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
+import { stageChange } from '../development/stage';
+import { listBehaviors, recordBehavior, trackedLabelsByChild, trendOf } from '../behavior/service';
 
 const childIdSchema = z.object({ id: z.string().uuid() });
 const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
@@ -23,6 +25,8 @@ function present<T extends { attachments: string | null }>(message: T) {
 }
 
 type CoachChild = { name: string; age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null };
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 const RECENT_MESSAGES = 12;
 const HOURLY_MESSAGE_LIMIT = 40;
@@ -116,7 +120,14 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
   });
   const urgent = isUrgentSafetyConcern(message);
   // Urgent messages never reach the model, so skip gathering context for them.
-  const context = urgent ? undefined : await loadCoachingContext(c.env.DB, db, userId, childId, conversation, child);
+  const family = await db.child.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, age: true, gender: true, interests: true, challenges: true, goals: true } });
+  const tracked = urgent ? new Map<string, string[]>() : await trackedLabelsByChild(c.env.DB, userId);
+  const activeBehaviors = urgent ? [] : await listBehaviors(c.env.DB, userId, childId);
+  const context = urgent ? undefined : {
+    ...(await loadCoachingContext(c.env.DB, db, userId, childId, conversation, child)),
+    siblings: family.filter((member) => member.id !== childId),
+    behaviors: activeBehaviors.filter((behavior) => behavior.status !== 'resolved' || Date.now() - Date.parse(behavior.updatedAt) < 14 * 86_400_000).map((behavior) => ({ label: behavior.label, status: behavior.status, trend: trendOf(behavior) })),
+  };
   const provider = createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI);
   const tools = { async getProgress() { return (await childrenService.getProgress(db, c.env.DB, userId, childId))!; } };
   // A cheap second pass runs alongside the reply (same latency). It double-checks safety, catching phrasing the
@@ -126,15 +137,37 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
     ? [createSafetyEscalationReply(), null]
     : await Promise.all([
       coachResponder.reply(message, context!, provider, tools),
-      screener ? screenMessage(screener, message, { recent: (context?.history ?? []).filter((turn) => turn.role === 'parent').slice(-3).map((turn) => turn.content), lastPlan: context?.lastPlan?.activity ?? null }) : Promise.resolve(null),
+      screener ? screenMessage(screener, message, { recent: (context?.history ?? []).filter((turn) => turn.role === 'parent').slice(-3).map((turn) => turn.content), lastPlan: context?.lastPlan?.activity ?? null, children: family.map((member) => firstName(member.name)), activeChild: firstName(child.name), tracked: Object.fromEntries(family.map((member) => [firstName(member.name), tracked.get(member.id) ?? []])) }) : Promise.resolve(null),
     ]);
   const flagged = urgent || screen?.urgent === true;
   const finalReply = flagged ? createSafetyEscalationReply() : { ...reply, attachments: [...(reply.attachments ?? [])] };
   if (!flagged && screen) {
-    const known = new Set((context?.memories ?? []).map((memory) => memory.note.trim().toLowerCase()));
-    if (screen.memory && !known.has(screen.memory.note.toLowerCase())) {
-      await c.env.DB.prepare('INSERT INTO child_memories (id, user_id, child_id, category, note, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), userId, childId, screen.memory.category, screen.memory.note, new Date().toISOString()).run();
-      finalReply.attachments!.push({ type: 'saved', kind: 'memory', text: screen.memory.note });
+    // A memory belongs to the child the parent named; with no name it is about the child this chat is for.
+    const memoryChild = screen.memory?.child ? findChildByName(family, screen.memory.child) : family.find((member) => member.id === childId);
+    if (screen.memory && memoryChild) {
+      const duplicate = await c.env.DB.prepare('SELECT 1 AS found FROM child_memories WHERE child_id = ? AND user_id = ? AND LOWER(note) = ? LIMIT 1').bind(memoryChild.id, userId, screen.memory.note.toLowerCase()).first();
+      if (!duplicate) {
+        await c.env.DB.prepare('INSERT INTO child_memories (id, user_id, child_id, category, note, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), userId, memoryChild.id, screen.memory.category, screen.memory.note, new Date().toISOString()).run();
+        finalReply.attachments!.push({ type: 'saved', kind: 'memory', text: memoryChild.id === childId ? screen.memory.note : `${firstName(memoryChild.name)}: ${screen.memory.note}` });
+      }
+    }
+    // Edits the parent stated to any child's profile, matched by first name so no switching is needed.
+    // Behaviour patterns are tracked over time (emerging, ongoing, improving, resolved) for the child named.
+    for (const update of screen.behaviors) {
+      const target = update.child ? findChildByName(family, update.child) : family.find((member) => member.id === childId);
+      if (!target) continue;
+      const recorded = await recordBehavior(c.env.DB, userId, target.id, update);
+      if (recorded) finalReply.attachments!.push({ type: 'saved', kind: 'behavior', text: `${firstName(target.name)}: ${recorded.label}, ${recorded.status}` });
+    }
+    for (const update of screen.profile) {
+      const target = findChildByName(family, update.child);
+      if (!target) continue;
+      const applied = applyProfileUpdate(target, update);
+      if (!applied) continue;
+      const movedTo = update.field === 'age' ? stageChange(target.age, update.value) : null;
+      await childrenService.updateChild(db, userId, target.id, applied.changes);
+      Object.assign(target, applied.changes);
+      finalReply.attachments!.push({ type: 'saved', kind: 'profile', text: `${firstName(target.name)} ${applied.text}${movedTo ? `, now ${movedTo.label.toLowerCase()} stage` : ''}` });
     }
     // Only record an outcome when there is a recent plan to attach it to.
     if (screen.feedback && context?.lastPlan && !context.lastPlan.rated) {

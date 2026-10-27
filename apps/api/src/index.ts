@@ -6,6 +6,7 @@ import { supportRoutes } from './features/support/routes';
 import { reminderRoutes } from './features/reminders/routes';
 import { sendWeeklyCheckInReminders } from './features/reminders/weekly';
 import { memoryRoutes } from './features/memory/routes';
+import { behaviorRoutes } from './features/behavior/routes';
 import { createPrismaClient, type DatabaseClient } from './lib/prisma';
 
 type Bindings = {
@@ -57,6 +58,7 @@ app.route('/v1/auth', authRoutes);
 app.route('/v1/children', childrenRoutes);
 app.route('/v1/children', conversationRoutes);
 app.route('/v1/children', memoryRoutes);
+app.route('/v1/children', behaviorRoutes);
 app.route('/v1/support', supportRoutes);
 app.route('/v1/reminders', reminderRoutes);
 

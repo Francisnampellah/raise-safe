@@ -1,5 +1,6 @@
 import { createDailyGuidance, type DailyGuidance, type GuidanceProfile } from '../guidance/plan';
 import type { ChildProgress } from '../children/service';
+import { developmentalStage } from '../development/stage';
 
 export const DEFAULT_AI_PROVIDER = 'cloudflare-workers-ai';
 export const DEFAULT_AI_MODEL = '@cf/meta/llama-3.2-1b-instruct';
@@ -15,6 +16,10 @@ export type CoachingContext = GuidanceProfile & {
   latestCheckIn?: { wins: string | null; challenge: string | null; nextStep: string | null } | null;
   /** Earlier turns in this conversation, oldest first, not including the message being answered. */
   history?: ChatTurn[];
+  /** Behaviour patterns being tracked for this child, newest first. */
+  behaviors?: { label: string; status: string; trend: string }[];
+  /** The parent's other children, so the coach can talk about any of them without a switch. */
+  siblings?: { name: string; age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null }[];
   /** Rolling summary of the conversation before `history`. */
   summary?: string | null;
   /** The latest plan the coach gave, and whether the parent has said how it went. */
@@ -24,7 +29,7 @@ export type CoachingContext = GuidanceProfile & {
 export type ChatAttachment =
   | { type: 'plan'; plan: DailyGuidance }
   | { type: 'progress'; progress: ChildProgress }
-  | { type: 'saved'; kind: 'memory' | 'feedback'; text: string };
+  | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior'; text: string };
 
 export type CoachReply = {
   content: string;
@@ -104,7 +109,10 @@ How you coach
 - Know when a conversation has run its course. When the parent says thanks, that helps, they will try it, they feel better, or they are wrapping up, close warmly in one or two sentences with encouragement or a gentle next step and no question. Do not reopen the topic or invite more unless they do. When you have already helped and there is nothing left to learn, it is fine to end on a statement.
 - Lean on well-supported approaches and adapt them to the child's age: name the feeling, offer two acceptable choices, connect before correcting, give a heads-up before transitions, keep routines predictable, notice effort, repair after a hard moment. Toddlers need simple words and physical comfort; school-age children can problem-solve with you; teenagers need respect, autonomy and calm timing.
 - Treat the parent as capable. Normalise hard moments and be honest that progress is uneven. Praise what they actually did, not generic positivity.
-- Lasting facts the parent shares and how plans went are recorded for you automatically, so never say you will save or log anything. Just respond naturally.
+- This chat is mainly about the child named first under "What you know", but the parent may talk about any child listed. When they name another child, use that child's details and pronouns, and do not mix them up. Never claim to know a child who is not listed.
+- Lasting facts, plan outcomes and changes to any child's saved profile (age, gender, interests, challenges, goals) are recorded for you automatically from what the parent says, so never say you will save, log or update anything. If they say something that changes a profile, simply acknowledge it naturally.
+- Use the developmental stage to judge what is typical. When a behaviour is common for the stage, say so reassuringly and give practical help. Only suggest a professional when behaviour seems well outside what is typical for the stage, is getting worse, or has lasted a long time. Do not recite the stage details back.
+- Use the tracked behaviours. Notice and celebrate one that is improving or resolved, do not reopen a resolved one unless the parent does, and when one is getting worse gently ask what has changed.
 - Pay attention to patterns. If a plan or idea from earlier comes up, ask how it went and build on the answer.
 - Know when coaching is not enough. If you hear of persistent or worsening difficulties, loss of skills, harm to the child or others, or parental exhaustion that feels unmanageable, say so kindly and suggest speaking with a paediatrician, school counsellor or qualified professional. Do this briefly, without alarm.
 
@@ -122,6 +130,11 @@ function profileBlock(context: CoachingContext): string {
   const lines = [`Child: ${firstName(context.name)}${context.age !== null ? `, age ${context.age}` : ''}`];
   const pronouns = PRONOUNS[context.gender ?? ''];
   if (pronouns) lines.push(`Pronouns: ${pronouns}`);
+  const stage = developmentalStage(context.age);
+  if (stage) lines.push(`Developmental stage: ${stage.label} (ages ${stage.ages}). ${stage.summary} Common at this stage: ${stage.typical.join('; ')}. What tends to help: ${stage.helps.join('; ')}.`);
+  if (context.behaviors?.length) {
+    lines.push(`Behaviours being tracked: ${context.behaviors.slice(0, 8).map((behavior) => `${behavior.label} (${behavior.status}${behavior.trend === 'better' ? ', getting better' : behavior.trend === 'worse' ? ', getting worse' : ''})`).join('; ')}`);
+  }
   const add = (label: string, value: string) => { if (value) lines.push(`${label}: ${value}`); };
   add('Loves', clean(context.interests));
   add('Finding hard', clean(context.challenges));
@@ -135,6 +148,16 @@ function profileBlock(context: CoachingContext): string {
     add('Latest weekly check-in, went well', clean(context.latestCheckIn.wins, 200));
     add('Latest weekly check-in, felt hard', clean(context.latestCheckIn.challenge, 200));
     add('Latest weekly check-in, next step', clean(context.latestCheckIn.nextStep, 200));
+  }
+  for (const sibling of (context.siblings ?? []).slice(0, 6)) {
+    const details = [
+      sibling.age !== null ? `age ${sibling.age}` : '',
+      PRONOUNS[sibling.gender ?? ''] ?? '',
+      clean(sibling.interests, 100) && `loves ${clean(sibling.interests, 100)}`,
+      clean(sibling.challenges, 100) && `finding hard: ${clean(sibling.challenges, 100)}`,
+      clean(sibling.goals, 100) && `goal: ${clean(sibling.goals, 100)}`,
+    ].filter(Boolean).join('; ');
+    lines.push(`Another child in the family: ${firstName(sibling.name)}${details ? ` (${details})` : ''}`);
   }
   if (clean(context.summary, 1200)) lines.push(`Earlier conversations (summary): ${clean(context.summary, 1200)}`);
   if (context.lastPlan) {
@@ -284,7 +307,7 @@ type GeminiResponse = {
 // Gemini models can spend output tokens on internal reasoning, so a tight cap would return an
 // empty answer. The system prompt already keeps replies short.
 const GEMINI_MIN_OUTPUT_TOKENS = 1024;
-const GEMINI_TIMEOUT_MS = 12_000;
+const GEMINI_TIMEOUT_MS = 20_000;
 
 export function createGeminiProvider(apiKey: string, model: string, fetchImpl: typeof fetch = fetch): ChatModelProvider {
   return {
@@ -327,10 +350,31 @@ export function createGeminiProvider(apiKey: string, model: string, fetchImpl: t
   };
 }
 
+/**
+ * Tries the primary model and, if it fails (quota, outage, timeout), answers with the backup instead of
+ * dropping to fixed guidance. The backup gets a plain request: no tools and no JSON mode.
+ */
+export function withFallback(primary: ChatModelProvider, backup: ChatModelProvider): ChatModelProvider {
+  return {
+    async generate(request) {
+      try {
+        return await primary.generate(request);
+      } catch (error) {
+        if (request.json) throw error;
+        const { tools: _tools, toolRounds: _rounds, ...plain } = request;
+        return backup.generate(plain);
+      }
+    },
+  };
+}
+
 export function createConfiguredProvider(configuration: ProviderConfiguration, ai?: WorkersAiBinding): ChatModelProvider | undefined {
   const provider = configuration.provider ?? DEFAULT_AI_PROVIDER;
   if (provider === GEMINI_AI_PROVIDER) {
-    if (configuration.geminiApiKey) return createGeminiProvider(configuration.geminiApiKey, configuration.model ?? DEFAULT_GEMINI_MODEL);
+    if (configuration.geminiApiKey) {
+      const gemini = createGeminiProvider(configuration.geminiApiKey, configuration.model ?? DEFAULT_GEMINI_MODEL);
+      return ai ? withFallback(gemini, createCloudflareWorkersAiProvider(ai, DEFAULT_AI_MODEL)) : gemini;
+    }
     // No key configured: use the free built-in model rather than dropping straight to the static fallback.
     return ai ? createCloudflareWorkersAiProvider(ai, DEFAULT_AI_MODEL) : undefined;
   }

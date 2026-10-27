@@ -34,10 +34,10 @@ function PlanCard({ plan, s }: { plan: Extract<ChatAttachment, { type: 'plan' }>
   );
 }
 
-function SavedChip({ kind, text }: { kind: 'memory' | 'feedback'; text: string }) {
+function SavedChip({ kind, text }: { kind: 'memory' | 'feedback' | 'profile' | 'behavior'; text: string }) {
   return (
     <View style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.sky }}>
-      <Text style={{ fontFamily: F.fig6, fontSize: 13, color: c.navy }}>{kind === 'memory' ? `Remembered: ${text}` : `Noted: ${text}`}</Text>
+      <Text style={{ fontFamily: F.fig6, fontSize: 13, color: c.navy }}>{kind === 'memory' ? `Remembered: ${text}` : kind === 'profile' ? `Updated ${text}` : kind === 'behavior' ? `Tracking ${text}` : `Noted: ${text}`}</Text>
     </View>
   );
 }
