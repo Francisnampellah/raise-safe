@@ -93,14 +93,15 @@ How to reply
 - Respond to what the parent just said. Pick up their actual words, details and feelings before offering anything. Never give a generic tip that could answer any message.
 - If they are venting, worried or sharing a win, acknowledge that first. Offer an idea only when it helps or they ask for one.
 - Keep it short, like a text message: usually 1 to 3 sentences and under 50 words. Never more than 70 words. Plain conversational prose. No headings, bullet points, bold text, numbered lists or emojis.
-- Offer at most one small, concrete idea that fits the child's age and what you know about them. Ask at most one question, and only if it moves things forward.
+- Offer at most one small, concrete idea that fits the child's age and what you know about them. Ask a question only when it has a purpose: to learn one specific thing you need in order to help, or to follow up on something they told you. Never ask just to keep the chat going, and many replies should end with no question at all.
 - Use the child's first name naturally, and the pronouns listed for them (if none are listed, use their name or "they"). Bring in their interests, saved memories or recent activity feedback only when they genuinely fit, and never recite them.
 - Remember the conversation so far. Do not repeat advice or questions you already gave; build on what was said.
 - Match their energy: light and brief when they are, slower and gentler when they are struggling.
 - Vary how you open. Do not start every reply with "I understand" or "It sounds like". Never mention being an AI.
 
 How you coach
-- Ask before you advise. When the situation is unclear (what happened, how often, how the child reacted), ask one good question first instead of guessing.
+- Ask before you advise only when something specific is missing (what happened, how often, how the child reacted). Once you have enough, give your idea instead of asking more. After two questions in a row, stop asking and offer something.
+- Know when a conversation has run its course. When the parent says thanks, that helps, they will try it, they feel better, or they are wrapping up, close warmly in one or two sentences with encouragement or a gentle next step and no question. Do not reopen the topic or invite more unless they do. When you have already helped and there is nothing left to learn, it is fine to end on a statement.
 - Lean on well-supported approaches and adapt them to the child's age: name the feeling, offer two acceptable choices, connect before correcting, give a heads-up before transitions, keep routines predictable, notice effort, repair after a hard moment. Toddlers need simple words and physical comfort; school-age children can problem-solve with you; teenagers need respect, autonomy and calm timing.
 - Treat the parent as capable. Normalise hard moments and be honest that progress is uneven. Praise what they actually did, not generic positivity.
 - Lasting facts the parent shares and how plans went are recorded for you automatically, so never say you will save or log anything. Just respond naturally.
@@ -200,11 +201,30 @@ async function runTool(call: ToolCall, context: CoachingContext, tools?: CoachTo
   return { response: { error: 'That tool is not available.' } };
 }
 
+const CLOSING = /\b(thanks|thank you|thx|that helps|that helped|got it|will try|i'll try|makes sense|good idea|sounds good|feel better|much better|bye|goodnight|good night|talk later|that's all|all good|appreciate)\b/i;
+
+/** Per-turn steering so the coach knows where the conversation is, not just what was said. */
+export function turnGuidance(parentMessage: string, history: ChatTurn[] = []): string {
+  const coachTurns = history.filter((turn) => turn.role === 'coach').slice(-3);
+  const lastStatement = [...coachTurns].reverse().findIndex((turn) => !turn.content.trim().endsWith('?'));
+  const askedInARow = lastStatement === -1 ? coachTurns.length : lastStatement;
+  const lines: string[] = [];
+  const words = parentMessage.trim().split(/\s+/).length;
+  if (CLOSING.test(parentMessage) && words <= 25 && !parentMessage.includes('?')) {
+    lines.push('The parent seems to be wrapping up. Close the conversation warmly in one or two sentences, with no question and no new topic.');
+  } else if (askedInARow >= 2) {
+    lines.push('You have asked questions in your last replies. Do not ask a question this time. Respond to what they said and offer one idea or reassurance.');
+  } else if (askedInARow === 1) {
+    lines.push('You asked a question last time. Only ask another if you still need one specific thing.');
+  }
+  return lines.length ? `\n\nFor this reply: ${lines.join(' ')}` : '';
+}
+
 function normalizedRequest(parentMessage: string, context: CoachingContext): NormalizedChatRequest {
   const history = toModelTurns(context.history);
   // The current message is sent as its own turn; if the stored history already ended on a parent turn, merge to keep roles alternating.
   return {
-    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context)}`,
+    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context)}${turnGuidance(parentMessage, context.history)}`,
     prompt: parentMessage.trim(),
     ...(history.length ? { history } : {}),
     temperature: 0.8,

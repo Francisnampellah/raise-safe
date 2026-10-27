@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screenMessage } from './screen';
-import { coachResponder, summarizeConversation, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
+import { coachResponder, summarizeConversation, turnGuidance, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
 
 const context = {
   name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
@@ -161,6 +161,28 @@ describe('coachResponder', () => {
       expect(junk).toEqual({ urgent: false, memory: null, feedback: null });
       expect(await screenMessage({ async generate() { throw new Error('down'); } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null });
       expect(await screenMessage({ async generate() { return { text: 'not json' }; } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null });
+    });
+  });
+
+  describe('turn guidance', () => {
+    const asked = (n: number) => Array.from({ length: n }, (_, i) => [{ role: 'parent' as const, content: `msg ${i}` }, { role: 'coach' as const, content: 'Tell me more?' }]).flat();
+
+    it('tells the coach to close warmly when the parent is wrapping up', () => {
+      expect(turnGuidance('thanks, that helps. i will try it tonight', asked(1))).toContain('wrapping up');
+      expect(turnGuidance('thanks, but what about naps?', asked(1))).not.toContain('wrapping up');
+    });
+
+    it('stops questions after back-to-back questions', () => {
+      expect(turnGuidance('he still will not sleep', asked(2))).toContain('Do not ask a question this time');
+      expect(turnGuidance('he still will not sleep', asked(1))).toContain('Only ask another');
+      expect(turnGuidance('he still will not sleep', [{ role: 'parent', content: 'hi' }, { role: 'coach', content: 'Here is an idea.' }])).toBe('');
+    });
+
+    it('puts the guidance in the system prompt', async () => {
+      let system = '';
+      const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
+      await coachResponder.reply('ok thanks', { ...context, history: asked(1) }, provider);
+      expect(system).toContain('For this reply:');
     });
   });
 
