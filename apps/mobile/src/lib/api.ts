@@ -69,7 +69,10 @@ export type WeeklyReminderPreference = { enabled: boolean; weekday: number; hour
 export type ChildMemory = { id: string; category: 'preference' | 'strength' | 'routine' | 'strategy'; note: string; createdAt: string };
 export type ChildProgress = { activityUpdates: number; completedActivities: number; helpfulActivities: number; weeklyCheckIns: number; savedMemories: number; latestCheckIn: { wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string } | null };
 
-export type ChatAttachment = { type: 'plan'; plan: DailyGuidance } | { type: 'progress'; progress: ChildProgress };
+export type ChatAttachment =
+  | { type: 'plan'; plan: DailyGuidance }
+  | { type: 'progress'; progress: ChildProgress }
+  | { type: 'saved'; kind: 'memory' | 'feedback'; text: string };
 
 export type ConversationMessage = {
   id: string;

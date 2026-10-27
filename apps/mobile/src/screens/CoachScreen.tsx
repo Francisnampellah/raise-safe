@@ -34,6 +34,14 @@ function PlanCard({ plan, s }: { plan: Extract<ChatAttachment, { type: 'plan' }>
   );
 }
 
+function SavedChip({ kind, text }: { kind: 'memory' | 'feedback'; text: string }) {
+  return (
+    <View style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.sky }}>
+      <Text style={{ fontFamily: F.fig6, fontSize: 13, color: c.navy }}>{kind === 'memory' ? `Remembered: ${text}` : `Noted: ${text}`}</Text>
+    </View>
+  );
+}
+
 function ProgressCard({ progress }: { progress: Extract<ChatAttachment, { type: 'progress' }>['progress'] }) {
   const stats = [
     { label: 'Activities', value: progress.activityUpdates },
@@ -165,7 +173,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                 <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
                 <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
-                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : <ProgressCard key={index} progress={a.progress} />))}
+                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} /> : <SavedChip key={index} kind={a.kind} text={a.text} />))}
                 </View>
               </View>
             ),

@@ -335,7 +335,11 @@ export function useRaiseSafe() {
       // A plan made in chat becomes today's plan, so it can be rated from the Today tab too.
       const plan = created.flatMap((m) => m.attachments ?? []).find((a) => a.type === 'plan');
       if (plan?.type === 'plan') { setGuidance(plan.plan); setFeedbackStatus(null); setFeedbackSaved(false); }
-      if (created.some((m) => m.attachments?.some((a) => a.type === 'progress'))) void loadProgress(activeChild.id, token);
+      const attachments = created.flatMap((m) => m.attachments ?? []);
+      if (attachments.some((a) => a.type === 'progress')) void loadProgress(activeChild.id, token);
+      // The coach can save a memory or log feedback mid-chat; refresh those lists so other tabs match.
+      if (attachments.some((a) => a.type === 'saved' && a.kind === 'memory')) void getChildMemories(token, activeChild.id).then(setMemories).catch(() => undefined);
+      if (attachments.some((a) => a.type === 'saved' && a.kind === 'feedback')) { void loadFeedback(activeChild.id, token); void loadProgress(activeChild.id, token); }
       if (created.some((m) => m.role === 'coach' && m.source === 'Safety escalation protocol')) setSafetyMode(true);
     } catch (error) {
       setMessages((list) => list.filter((m) => m.id !== pendingId));

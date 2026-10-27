@@ -126,7 +126,9 @@ export const ConversationScalarFieldEnum = {
   userId: 'userId',
   childId: 'childId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  summary: 'summary',
+  summarizedMessages: 'summarizedMessages'
 } as const
 
 export type ConversationScalarFieldEnum = (typeof ConversationScalarFieldEnum)[keyof typeof ConversationScalarFieldEnum]
