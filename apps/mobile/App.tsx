@@ -2,6 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { View } from 'react-native';
 import { useFonts } from 'expo-font';
+import * as SplashScreenNative from 'expo-splash-screen';
+import { useEffect } from 'react';
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 import { Fredoka_500Medium, Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
 import { AddChildChip, BackChip, ChildChip, CoachButton, Screen, TabBar, Toast, TopBar } from './src/components/ui';
@@ -15,12 +17,19 @@ import { YouScreen } from './src/screens/YouScreen';
 import { c } from './src/theme';
 import { useRaiseSafe } from './src/state/useRaiseSafe';
 
+// Keep the native splash (the Raise Safe logo on blue) up until fonts are ready, then hand over to the in-app splash.
+void SplashScreenNative.preventAutoHideAsync();
+
 function Root() {
   const [fontsLoaded, fontError] = useFonts({
     Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
     Fredoka_500Medium, Fredoka_600SemiBold,
   });
   const s = useRaiseSafe();
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) SplashScreenNative.hide();
+  }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: c.blue }} />;
 

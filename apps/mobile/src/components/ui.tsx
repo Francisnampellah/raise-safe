@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, Image, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { c, F, shadow } from '../theme';
 import { Avatar, CheckIcon, ChevronDown, ChevronLeft, PlusIcon, TabIcon } from './art';
@@ -13,6 +13,15 @@ export function Screen({ children, background = c.cream, edges }: { children: Re
       {children}
     </SafeAreaView>
   );
+}
+
+/* ---------- Brand ---------- */
+const logoWhite = require('../../assets/logo-white.png');
+const logoColor = require('../../assets/logo-color.png');
+
+/** The Raise Safe symbol. Use the white mark on blue and the colour mark on light backgrounds. */
+export function Logo({ size = 48, tone = 'white' }: { size?: number; tone?: 'white' | 'color' }) {
+  return <Image accessibilityLabel="Raise Safe" source={tone === 'white' ? logoWhite : logoColor} style={{ width: size, height: size }} resizeMode="contain" />;
 }
 
 /* ---------- Buttons ---------- */

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "Raise Safe",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -23,7 +23,15 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0071DC",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220
+        }
+      ]
     ]
   }
 }

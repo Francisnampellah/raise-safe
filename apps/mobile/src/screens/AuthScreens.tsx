@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MailArt, SignInHeaderArt, SplashArt } from '../components/art';
-import { BackChip, FieldLabel, Input, KeyboardView, PillButton, Screen } from '../components/ui';
+import { BackChip, FieldLabel, Input, KeyboardView, Logo, PillButton, Screen } from '../components/ui';
 import { c, F } from '../theme';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 
@@ -10,7 +10,10 @@ export function SplashScreen() {
     <View style={{ flex: 1, backgroundColor: c.blue }}>
       <Screen background={c.blue}>
         <View style={{ gap: 18, paddingTop: 72, paddingHorizontal: 28 }}>
-          <Text style={{ fontFamily: F.fre6, fontSize: 22, color: c.yellowSoft }}>raise safe</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Logo size={64} />
+            <Text style={{ fontFamily: F.fre6, fontSize: 24, color: c.yellowSoft }}>Raise Safe</Text>
+          </View>
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 40, lineHeight: 43, color: c.white }}>Parenting support that remembers your child.</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 17, lineHeight: 25.5, color: c.skyPale }}>A gentle coach for everyday moments. Not a diagnostic or monitoring tool.</Text>
         </View>
@@ -42,7 +45,10 @@ function EmailStep({ s }: { s: RaiseSafe }) {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
           <View style={{ height: 250, backgroundColor: c.blue, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden' }}>
             <SignInHeaderArt style={{ position: 'absolute', left: 0, top: 0 }} />
-            <Text style={{ position: 'absolute', left: 24, top: insets.top + 28, fontFamily: F.fre6, fontSize: 22, color: c.yellowSoft }}>raise safe</Text>
+            <View style={{ position: 'absolute', left: 24, top: insets.top + 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Logo size={64} />
+              <Text style={{ fontFamily: F.fre6, fontSize: 24, color: c.yellowSoft }}>Raise Safe</Text>
+            </View>
           </View>
           <View style={{ gap: 18, paddingTop: 28, paddingHorizontal: 24 }}>
             {s.sessionExpired ? (
