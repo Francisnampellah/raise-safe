@@ -2,6 +2,8 @@ import { createDailyGuidance, type GuidanceProfile } from '../guidance/plan';
 
 export const DEFAULT_AI_PROVIDER = 'cloudflare-workers-ai';
 export const DEFAULT_AI_MODEL = '@cf/meta/llama-3.2-1b-instruct';
+export const GEMINI_AI_PROVIDER = 'gemini';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export type CoachingContext = GuidanceProfile & {
   latestFeedback?: { status: string; note: string | null };
@@ -30,7 +32,7 @@ export type WorkersAiBinding = {
   run(model: string, input: Record<string, unknown>): Promise<{ response?: string }>;
 };
 
-export type ProviderConfiguration = { provider?: string; model?: string };
+export type ProviderConfiguration = { provider?: string; model?: string; geminiApiKey?: string };
 
 export interface CoachResponder {
   reply(parentMessage: string, context: CoachingContext, provider?: ChatModelProvider): Promise<CoachReply>;
@@ -94,10 +96,47 @@ export function createCloudflareWorkersAiProvider(ai: WorkersAiBinding, model: s
   };
 }
 
+type GeminiResponse = {
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+};
+
+// Gemini models can spend output tokens on internal reasoning, so a tight cap would return an
+// empty answer. The system prompt already keeps replies under 120 words.
+const GEMINI_MIN_OUTPUT_TOKENS = 1024;
+const GEMINI_TIMEOUT_MS = 10_000;
+
+export function createGeminiProvider(apiKey: string, model: string, fetchImpl: typeof fetch = fetch): ChatModelProvider {
+  return {
+    async generate(request) {
+      const response = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: request.system }] },
+          contents: [{ role: 'user', parts: [{ text: request.prompt }] }],
+          generationConfig: { temperature: request.temperature, maxOutputTokens: Math.max(request.maxTokens, GEMINI_MIN_OUTPUT_TOKENS) },
+        }),
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new Error(`Gemini request failed with status ${response.status}`);
+      const body = (await response.json()) as GeminiResponse;
+      if (body.promptFeedback?.blockReason) throw new Error('Gemini declined the request');
+      const text = body.candidates?.[0]?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? '').join('').trim();
+      if (!text) throw new Error('Configured model returned no response');
+      return { text };
+    },
+  };
+}
+
 export function createConfiguredProvider(configuration: ProviderConfiguration, ai?: WorkersAiBinding): ChatModelProvider | undefined {
   const provider = configuration.provider ?? DEFAULT_AI_PROVIDER;
-  const model = configuration.model ?? DEFAULT_AI_MODEL;
-  if (provider === DEFAULT_AI_PROVIDER && ai) return createCloudflareWorkersAiProvider(ai, model);
+  if (provider === GEMINI_AI_PROVIDER) {
+    if (configuration.geminiApiKey) return createGeminiProvider(configuration.geminiApiKey, configuration.model ?? DEFAULT_GEMINI_MODEL);
+    // No key configured: use the free built-in model rather than dropping straight to the static fallback.
+    return ai ? createCloudflareWorkersAiProvider(ai, DEFAULT_AI_MODEL) : undefined;
+  }
+  if (provider === DEFAULT_AI_PROVIDER && ai) return createCloudflareWorkersAiProvider(ai, configuration.model ?? DEFAULT_AI_MODEL);
   return undefined;
 }
 

@@ -6,8 +6,8 @@
   "observability": { "enabled": true, "head_sampling_rate": 0.1 },
   "ai": { "binding": "AI" },
   "vars": {
-    "AI_PROVIDER": "cloudflare-workers-ai",
-    "AI_MODEL": "@cf/meta/llama-3.2-1b-instruct",
+    "AI_PROVIDER": "gemini",
+    "AI_MODEL": "gemini-3.5-flash-lite",
     "EMAIL_FROM": "Raise Safe <hello@nampellah.site>",
     "SUPPORT_INBOX": "bnampellah1@gmail.com"
   },

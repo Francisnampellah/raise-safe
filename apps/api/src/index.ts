@@ -13,6 +13,7 @@ type Bindings = {
   AI: Ai;
   AI_PROVIDER?: string;
   AI_MODEL?: string;
+  GEMINI_API_KEY?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   SUPPORT_INBOX?: string;

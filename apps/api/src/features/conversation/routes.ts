@@ -9,7 +9,7 @@ import { createSafetyEscalationReply, isUrgentSafetyConcern } from '../safety/es
 const childIdSchema = z.object({ id: z.string().uuid() });
 const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
 
-type ConversationContext = { Bindings: { DB: D1Database; AI: Ai; AI_PROVIDER?: string; AI_MODEL?: string }; Variables: { userId: string; prisma: DatabaseClient } };
+type ConversationContext = { Bindings: { DB: D1Database; AI: Ai; AI_PROVIDER?: string; AI_MODEL?: string; GEMINI_API_KEY?: string }; Variables: { userId: string; prisma: DatabaseClient } };
 
 export const conversationRoutes = new Hono<ConversationContext>();
 conversationRoutes.use('*', requireSession);
@@ -56,7 +56,7 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
     : await coachResponder.reply(
       message,
       { ...child, ...(latestFeedback ? { latestFeedback } : {}) },
-      createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL }, c.env.AI),
+      createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI),
     );
   const parentMessage = await db.conversationMessage.create({
     data: { id: crypto.randomUUID(), conversationId: conversation.id, role: 'parent', content: message, createdAt: now },

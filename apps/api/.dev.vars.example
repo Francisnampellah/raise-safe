@@ -1,3 +1,5 @@
 # Copy to .dev.vars. Never commit real values.
 ENVIRONMENT=development
-OPENAI_API_KEY=replace_me
+# Google AI Studio key for the Gemini coach (https://aistudio.google.com/apikey).
+# In production set it with: pnpm exec wrangler secret put GEMINI_API_KEY
+GEMINI_API_KEY=replace_me
