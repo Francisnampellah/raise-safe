@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { MoonHeroArt, ProgressEmptyArt, SproutArt } from '../components/art';
+import { WeeklyChart, type WeekBucket } from '../components/WeeklyChart';
 import { ErrorBanner, KeyboardView, LoadingDots, OptionPill, PillButton, SegTabs } from '../components/ui';
 import { c, F, shadow, type as t } from '../theme';
 import type { RaiseSafe } from '../state/useRaiseSafe';
@@ -254,6 +255,19 @@ function Progress({ s }: { s: RaiseSafe }) {
     const parts = [checks ? 'Check-in saved' : '', acts ? `${acts} ${acts === 1 ? 'activity' : 'activities'} tried` : '', mems ? `${mems} ${mems === 1 ? 'memory' : 'memories'} saved` : ''].filter(Boolean);
     return { title: ['This week', 'Last week', '2 weeks ago'][index], detail: parts.join(' · ') || 'A quiet week — that’s okay', active: parts.length > 0, index };
   });
+  // Eight rolling weeks, oldest first; the last bucket is the past seven days.
+  const WEEKS_SHOWN = 8;
+  const buckets: WeekBucket[] = Array.from({ length: WEEKS_SHOWN }, (_, slot) => {
+    const age = WEEKS_SHOWN - 1 - slot;
+    const inWeek = (iso: string) => weekOf(iso) === age;
+    return {
+      start: new Date(now - (age + 1) * WEEK),
+      activities: s.feedback.filter((x) => inWeek(x.createdAt)).length,
+      checkIns: s.checkIns.filter((x) => inWeek(x.createdAt)).length,
+      memories: s.memories.filter((x) => inWeek(x.createdAt)).length,
+    };
+  });
+  const anyRecent = buckets.some((bucket) => bucket.activities + bucket.checkIns + bucket.memories > 0);
   const tiles = [
     { n: p.activityUpdates, label: 'activities tried', bg: c.butter },
     { n: p.helpfulActivities, label: 'marked helpful', bg: c.sky },
@@ -269,6 +283,13 @@ function Progress({ s }: { s: RaiseSafe }) {
         <Text accessibilityRole="header" style={{ maxWidth: 230, fontFamily: F.fre6, fontSize: 26, lineHeight: 29.9, color: c.white }}>A private look at what you’ve noticed.</Text>
         <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.skyPale }}>Not a score or diagnosis.</Text>
       </View>
+      {anyRecent ? (
+        <View style={[{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+          <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Your last 8 weeks</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray, paddingBottom: 6 }}>Activities tried, check-ins and memories saved each week.</Text>
+          <WeeklyChart weeks={buckets} />
+        </View>
+      ) : null}
       <StageCard s={s} />
       <BehaviorsCard s={s} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
