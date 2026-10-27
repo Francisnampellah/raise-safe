@@ -89,6 +89,7 @@ function Profile({ s }: { s: RaiseSafe }) {
             <Text accessibilityRole="header" style={h2}>Your privacy</Text>
           </View>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.navy }}><Text style={{ fontFamily: F.fig7 }}>What we keep:</Text> the child profiles, chats, reflections and memories you save.</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.navy }}><Text style={{ fontFamily: F.fig7 }}>What the coach sees:</Text> to reply, your message, recent chat, your child’s first name and saved profile, memories and feedback go to Google’s Gemini AI. Your email and account details don’t.</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.navy }}><Text style={{ fontFamily: F.fig7 }}>What coaching isn’t:</Text> diagnosis, monitoring or crisis care.</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.navy }}><Text style={{ fontFamily: F.fig7 }}>Your control:</Text> delete anything, any time.</Text>
         </View>

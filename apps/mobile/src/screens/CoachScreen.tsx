@@ -87,7 +87,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
           <ChatEmptyArt />
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>What feels most present today?</Text>
-          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>Suggestions use only {child.name}’s saved profile, today’s plan and your latest feedback.</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>Tell me what’s going on. I’ll reply to what you share, using {child.name}’s saved profile and what you’ve told me before. Messages are processed by Google Gemini.</Text>
         </View>
       ) : (
         <ScrollView

@@ -3,13 +3,31 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
-import { coachResponder, createConfiguredProvider } from './responder';
+import { coachResponder, createConfiguredProvider, type CoachingContext } from './responder';
 import { createSafetyEscalationReply, isUrgentSafetyConcern } from '../safety/escalation';
 
 const childIdSchema = z.object({ id: z.string().uuid() });
 const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
 
 type ConversationContext = { Bindings: { DB: D1Database; AI: Ai; AI_PROVIDER?: string; AI_MODEL?: string; GEMINI_API_KEY?: string }; Variables: { userId: string; prisma: DatabaseClient } };
+
+type CoachChild = { name: string; age: number | null; interests: string | null; challenges: string | null; goals: string | null };
+
+async function loadCoachingContext(d1: D1Database, db: DatabaseClient, userId: string, childId: string, conversationId: string, child: CoachChild): Promise<CoachingContext> {
+  const [recent, recentFeedback, memories, latestCheckIn] = await Promise.all([
+    db.conversationMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: 12, select: { role: true, content: true } }),
+    db.activityFeedback.findMany({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true, note: true } }),
+    d1.prepare('SELECT category, note FROM child_memories WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 8').bind(childId, userId).all<{ category: string; note: string }>(),
+    d1.prepare('SELECT wins, challenge, next_step AS nextStep FROM weekly_check_ins WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1').bind(childId, userId).first<{ wins: string | null; challenge: string | null; nextStep: string | null }>(),
+  ]);
+  return {
+    name: child.name, age: child.age, interests: child.interests, challenges: child.challenges, goals: child.goals,
+    history: recent.reverse().map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })),
+    recentFeedback,
+    memories: memories.results,
+    latestCheckIn,
+  };
+}
 
 export const conversationRoutes = new Hono<ConversationContext>();
 conversationRoutes.use('*', requireSession);
@@ -48,14 +66,14 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
     update: { updatedAt: now },
     select: { id: true },
   });
-  const latestFeedback = await db.activityFeedback.findFirst({
-    where: { userId, childId }, orderBy: { createdAt: 'desc' }, select: { status: true, note: true },
-  });
-  const reply = isUrgentSafetyConcern(message)
+  const urgent = isUrgentSafetyConcern(message);
+  // Urgent messages never reach the model, so skip gathering context for them.
+  const context = urgent ? undefined : await loadCoachingContext(c.env.DB, db, userId, childId, conversation.id, child);
+  const reply = urgent
     ? createSafetyEscalationReply()
     : await coachResponder.reply(
       message,
-      { ...child, ...(latestFeedback ? { latestFeedback } : {}) },
+      context!,
       createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI),
     );
   const parentMessage = await db.conversationMessage.create({

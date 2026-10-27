@@ -1,56 +1,81 @@
 import { describe, expect, it } from 'vitest';
-import { coachResponder, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, type ChatModelProvider, type WorkersAiBinding } from './responder';
+import { coachResponder, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
 
 const context = {
-  name: 'Amani', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
-  latestFeedback: { status: 'helpful', note: 'A short drawing break helped.' },
+  name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
+  recentFeedback: [{ status: 'helpful', note: 'A short drawing break helped.' }],
+  memories: [{ category: 'strategy', note: 'A night light helps' }],
+  latestCheckIn: { wins: 'Read two books', challenge: null, nextStep: null },
 };
 
 describe('coachResponder', () => {
-  it('uses Workers AI with privacy-minimized context and transparent boundaries', async () => {
-    let input: Record<string, unknown> | undefined;
+  it('sends the message, history, first name and saved context to the model', async () => {
+    let input: NormalizedChatRequest | undefined;
     const provider: ChatModelProvider = {
       async generate(value) {
         input = value;
-        return { text: 'Try a five-minute drawing wind-down, then ask what would help the next step feel easier.' };
+        return { text: 'That sounds tiring. What does Amani do when the lights go out?' };
       },
     };
 
-    const reply = await coachResponder.reply('How can we make bedtime easier?', context, provider);
-    const serializedPrompt = JSON.stringify(input);
-    expect(reply.source).toContain('Configured conversational provider');
-    expect(reply.content).toContain('urgent safety concerns');
-    expect(serializedPrompt).not.toContain('Amani');
-    expect(serializedPrompt).not.toContain('A short drawing break helped.');
-    expect(serializedPrompt).not.toContain('How can we make bedtime easier?');
+    const reply = await coachResponder.reply('He keeps getting out of bed', {
+      ...context,
+      history: [{ role: 'parent', content: 'Bedtime is hard' }, { role: 'coach', content: 'Tell me more.' }],
+    }, provider);
+
+    expect(input?.prompt).toBe('He keeps getting out of bed');
+    expect(input?.history).toEqual([{ role: 'user', text: 'Bedtime is hard' }, { role: 'model', text: 'Tell me more.' }]);
+    expect(input?.system).toContain('Child: Amani, age 7');
+    expect(input?.system).not.toContain('Joseph');
+    expect(input?.system).toContain('A night light helps');
+    expect(input?.system).toContain('A short drawing break helped.');
+    expect(input?.system).toContain('Read two books');
+    expect(reply.content).toBe('That sounds tiring. What does Amani do when the lights go out?');
+    expect(reply.content).not.toContain('not diagnosis');
+    expect(reply.why).toContain('sent to the AI model');
   });
 
-  it('falls back to deterministic guidance when Workers AI fails', async () => {
+  it('falls back to honest simple guidance when the model fails', async () => {
     const provider: ChatModelProvider = { async generate() { throw new Error('quota exhausted'); } };
     const reply = await coachResponder.reply('What should I try?', context, provider);
 
-    expect(reply.source).toContain('fallback');
+    expect(reply.source).toContain('Simplified guidance');
     expect(reply.content).toContain('drawing');
-    expect(reply.content).toContain('urgent safety concerns');
+    expect(reply.why).toContain('not a reply to your message');
   });
 
   it('configures the current Cloudflare default without leaking the model into replies', async () => {
     let selectedModel = '';
+    let messages: { role: string }[] = [];
     const ai: WorkersAiBinding = {
-      async run(model) {
+      async run(model, input) {
         selectedModel = model;
+        messages = input.messages as { role: string }[];
         return { response: 'A short, calm next step can be enough today.' };
       },
     };
     const provider = createConfiguredProvider({}, ai);
-    const reply = await coachResponder.reply('Can you help?', context, provider);
+    const reply = await coachResponder.reply('Can you help?', { ...context, history: [{ role: 'parent', content: 'Hi' }, { role: 'coach', content: 'Hello' }] }, provider);
 
     expect(selectedModel).toBe(DEFAULT_AI_MODEL);
+    expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(reply.source).not.toContain(DEFAULT_AI_MODEL);
   });
 
   it('does not initialize an unconfigured external provider', () => {
     expect(createConfiguredProvider({ provider: 'openai', model: 'gpt-future' })).toBeUndefined();
+  });
+
+  describe('toModelTurns', () => {
+    it('alternates roles, starts with the parent and strips the old disclaimer', () => {
+      const turns = toModelTurns([
+        { role: 'coach', content: 'Welcome' },
+        { role: 'parent', content: 'One' },
+        { role: 'parent', content: 'Two' },
+        { role: 'coach', content: 'Try this.\n\nRaise Safe offers practical coaching, not diagnosis or emergency support. Contact local emergency services.' },
+      ]);
+      expect(turns).toEqual([{ role: 'user', text: 'One\nTwo' }, { role: 'model', text: 'Try this.' }]);
+    });
   });
 
   describe('gemini', () => {
@@ -66,7 +91,7 @@ describe('coachResponder', () => {
         return ok({ candidates: [{ content: { parts: [{ text: 'Try a calm wind-down. ' }, { text: 'What helps most?' }] } }] });
       }) as typeof fetch;
 
-      const result = await createGeminiProvider('secret-key', 'gemini-test', fakeFetch).generate(request);
+      const result = await createGeminiProvider('secret-key', 'gemini-test', fakeFetch).generate({ ...request, history: [{ role: 'user', text: 'Hi' }, { role: 'model', text: 'Hello' }] });
 
       expect(result.text).toBe('Try a calm wind-down. What helps most?');
       expect(url).toContain('/models/gemini-test:generateContent');
@@ -74,6 +99,8 @@ describe('coachResponder', () => {
       expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('secret-key');
       const sent = JSON.parse(String(init?.body));
       expect(sent.systemInstruction.parts[0].text).toBe('Be kind.');
+      expect(sent.contents.map((turn: { role: string }) => turn.role)).toEqual(['user', 'model', 'user']);
+      expect(sent.contents[2].parts[0].text).toBe('Help with bedtime.');
       expect(sent.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(1024);
     });
 

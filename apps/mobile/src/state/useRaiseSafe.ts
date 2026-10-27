@@ -180,6 +180,7 @@ export function useRaiseSafe() {
   const sendCode = async () => {
     const trimmed = email.trim();
     if (!trimmed) { setAuthError('Enter your email address to get a code.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) { setAuthError('Enter a valid email address.'); return; }
     setAuthBusy(true); setAuthError('');
     try {
       await requestSignInCode(trimmed);

@@ -30,6 +30,12 @@ Create an adapter that implements `ChatModelProvider` in `apps/api/src/features/
 
 ## What is sent to the model
 
-The normalized request contains only a broad request category, developmental stage, and bounded child-profile fields. It excludes names, account/contact information, parent message text, and activity reflection notes. Conversation persistence and the mobile UI remain provider-neutral.
+To reply like a person who is listening, each request carries:
+
+- the parent's current message and up to the last 12 messages of the conversation;
+- the child's **first name**, age, interests, challenges and goals;
+- up to 8 saved memories, the last 3 activity feedback entries (including notes) and the latest weekly check-in.
+
+It never includes the parent's email, account identifiers or authentication data. Messages flagged as urgent safety concerns are answered by a fixed safety reply and are not sent to the model. The mobile app tells parents this in the Coach empty state and the privacy card on the You tab. The system prompt is in `responder.ts` (`SYSTEM_PROMPT`).
 
 Check Google's data-use terms for the plan your key is on: free-tier Gemini API usage may be used by Google to improve its products, while paid usage is not.

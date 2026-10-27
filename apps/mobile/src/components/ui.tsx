@@ -115,12 +115,28 @@ export function AddChildChip({ onPress }: { onPress: () => void }) {
   );
 }
 
-export function TopBar({ left, onHelp }: { left?: ReactNode; onHelp: () => void }) {
+/** Opens the Coach chat from any screen. Highlighted while Coach is open. */
+export function CoachButton({ active, onPress }: { active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Coach"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[s.topPill, { gap: 8, paddingHorizontal: 16, backgroundColor: active ? c.yellow : c.white }]}
+    >
+      <TabIcon name="coach" color={c.navy} active={active} />
+      <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Coach</Text>
+    </Pressable>
+  );
+}
+
+export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 6 }}>
       {left}
       <View style={{ flex: 1 }} />
-      <HelpPill onPress={onHelp} />
+      {right}
     </View>
   );
 }
@@ -142,9 +158,9 @@ export function SegTabs<T extends string>({ options, value, onChange }: { option
 }
 
 /* ---------- Bottom tab bar ---------- */
-const tabs: { id: AppTab; label: string }[] = [
+// Coach is reached from the top bar, so it has no tab; none is highlighted while it is open.
+const tabs: { id: Exclude<AppTab, 'coach'>; label: string }[] = [
   { id: 'today', label: 'Today' },
-  { id: 'coach', label: 'Coach' },
   { id: 'reflect', label: 'Reflect' },
   { id: 'you', label: 'You' },
 ];

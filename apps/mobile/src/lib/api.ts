@@ -5,6 +5,32 @@ const deployedApiUrl = 'https://raise-safe-api.prome.workers.dev';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? deployedApiUrl;
 
+/**
+ * The API normally answers with `{ error: "message" }`, but request validation answers with
+ * `{ error: { name, message } }` where `message` is a JSON list of issues. Turn either shape
+ * into text a parent can read instead of "[object Object]".
+ */
+function apiError(error: unknown, fallback: string): string {
+  if (typeof error === 'string' && error.trim()) return error;
+  if (error && typeof error === 'object') {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string') {
+      try {
+        const issues: unknown = JSON.parse(message);
+        if (Array.isArray(issues)) {
+          const paths = issues.flatMap((issue) => (Array.isArray(issue?.path) ? issue.path.map(String) : []));
+          if (paths.includes('email')) return 'Enter a valid email address.';
+          if (paths.includes('code')) return 'Enter the six-digit code from your email.';
+          return 'Check what you entered and try again.';
+        }
+      } catch {
+        if (message.trim()) return message;
+      }
+    }
+  }
+  return fallback;
+}
+
 export type Child = {
   id: string;
   name: string;
@@ -63,8 +89,8 @@ export async function signUp(email: string, password: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  const body = await response.json() as { error?: string } & Partial<AuthResult>;
-  if (!response.ok || !body.user || !body.session) throw new Error(body.error ?? 'Could not create account');
+  const body = await response.json() as { error?: unknown } & Partial<AuthResult>;
+  if (!response.ok || !body.user || !body.session) throw new Error(apiError(body.error, 'Could not create account'));
   return body as AuthResult;
 }
 
@@ -74,8 +100,8 @@ export async function logIn(email: string, password: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  const body = await response.json() as { error?: string } & Partial<AuthResult>;
-  if (!response.ok || !body.user || !body.session) throw new Error(body.error ?? 'Could not sign in');
+  const body = await response.json() as { error?: unknown } & Partial<AuthResult>;
+  if (!response.ok || !body.user || !body.session) throw new Error(apiError(body.error, 'Could not sign in'));
   return body as AuthResult;
 }
 
@@ -83,16 +109,16 @@ export async function requestSignInCode(email: string) {
   const response = await fetch(`${API_URL}/v1/auth/request-code`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
   });
-  const body = await response.json() as { error?: string };
-  if (!response.ok) throw new Error(body.error ?? 'Could not send a sign-in code');
+  const body = await response.json() as { error?: unknown };
+  if (!response.ok) throw new Error(apiError(body.error, 'Could not send a sign-in code'));
 }
 
 export async function verifySignInCode(email: string, code: string) {
   const response = await fetch(`${API_URL}/v1/auth/verify-code`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }),
   });
-  const body = await response.json() as { error?: string } & Partial<AuthResult>;
-  if (!response.ok || !body.user || !body.session) throw new Error(body.error ?? 'Could not verify your sign-in code');
+  const body = await response.json() as { error?: unknown } & Partial<AuthResult>;
+  if (!response.ok || !body.user || !body.session) throw new Error(apiError(body.error, 'Could not verify your sign-in code'));
   return body as AuthResult;
 }
 
@@ -103,15 +129,15 @@ export async function logOut(token: string) {
 export async function deleteAccount(token: string) {
   const response = await fetch(`${API_URL}/v1/auth/account`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) {
-    const body = await response.json() as { error?: string };
-    throw new Error(body.error ?? 'Could not delete your account');
+    const body = await response.json() as { error?: unknown };
+    throw new Error(apiError(body.error, 'Could not delete your account'));
   }
 }
 
 export async function getChildren(token: string) {
   const response = await fetch(`${API_URL}/v1/children`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: string; children?: Child[] };
-  if (!response.ok || !body.children) throw new Error(body.error ?? 'Could not load child profiles');
+  const body = await response.json() as { error?: unknown; children?: Child[] };
+  if (!response.ok || !body.children) throw new Error(apiError(body.error, 'Could not load child profiles'));
   return body.children;
 }
 
@@ -133,8 +159,8 @@ export async function createChild(
     },
     body: JSON.stringify(input),
   });
-  const body = await response.json() as { error?: string; child?: Child };
-  if (!response.ok || !body.child) throw new Error(body.error ?? 'Could not create child profile');
+  const body = await response.json() as { error?: unknown; child?: Child };
+  if (!response.ok || !body.child) throw new Error(apiError(body.error, 'Could not create child profile'));
   return body.child;
 }
 
@@ -142,38 +168,38 @@ export async function updateChild(token: string, childId: string, input: Partial
   const response = await fetch(`${API_URL}/v1/children/${childId}`, {
     method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input),
   });
-  const body = await response.json() as { error?: string; child?: Child };
-  if (!response.ok || !body.child) throw new Error(body.error ?? 'Could not update child profile');
+  const body = await response.json() as { error?: unknown; child?: Child };
+  if (!response.ok || !body.child) throw new Error(apiError(body.error, 'Could not update child profile'));
   return body.child;
 }
 
 export async function deleteChild(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) {
-    const body = await response.json() as { error?: string };
-    throw new Error(body.error ?? 'Could not delete child profile');
+    const body = await response.json() as { error?: unknown };
+    throw new Error(apiError(body.error, 'Could not delete child profile'));
   }
 }
 
 export async function getChildMemories(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/memories`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: string; memories?: ChildMemory[] };
-  if (!response.ok || !body.memories) throw new Error(body.error ?? 'Could not load memories');
+  const body = await response.json() as { error?: unknown; memories?: ChildMemory[] };
+  if (!response.ok || !body.memories) throw new Error(apiError(body.error, 'Could not load memories'));
   return body.memories;
 }
 
 export async function createChildMemory(token: string, childId: string, input: Pick<ChildMemory, 'category' | 'note'>) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/memories`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
-  const body = await response.json() as { error?: string; memory?: ChildMemory };
-  if (!response.ok || !body.memory) throw new Error(body.error ?? 'Could not save memory');
+  const body = await response.json() as { error?: unknown; memory?: ChildMemory };
+  if (!response.ok || !body.memory) throw new Error(apiError(body.error, 'Could not save memory'));
   return body.memory;
 }
 
 export async function deleteChildMemory(token: string, childId: string, memoryId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/memories/${memoryId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) {
-    const body = await response.json() as { error?: string };
-    throw new Error(body.error ?? 'Could not delete memory');
+    const body = await response.json() as { error?: unknown };
+    throw new Error(apiError(body.error, 'Could not delete memory'));
   }
 }
 
@@ -181,8 +207,8 @@ export async function getDailyGuidance(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/guidance`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const body = await response.json() as { error?: string; guidance?: DailyGuidance };
-  if (!response.ok || !body.guidance) throw new Error(body.error ?? 'Could not create today\'s guidance');
+  const body = await response.json() as { error?: unknown; guidance?: DailyGuidance };
+  if (!response.ok || !body.guidance) throw new Error(apiError(body.error, 'Could not create today’s guidance'));
   return body.guidance;
 }
 
@@ -190,15 +216,15 @@ export async function getActivityFeedback(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/activity-feedback`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const body = await response.json() as { error?: string; feedback?: ActivityFeedback[] };
-  if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not load activity feedback');
+  const body = await response.json() as { error?: unknown; feedback?: ActivityFeedback[] };
+  if (!response.ok || !body.feedback) throw new Error(apiError(body.error, 'Could not load activity feedback'));
   return body.feedback;
 }
 
 export async function getChildProgress(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/progress`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: string; progress?: ChildProgress };
-  if (!response.ok || !body.progress) throw new Error(body.error ?? 'Could not load progress');
+  const body = await response.json() as { error?: unknown; progress?: ChildProgress };
+  if (!response.ok || !body.progress) throw new Error(apiError(body.error, 'Could not load progress'));
   return body.progress;
 }
 
@@ -208,29 +234,29 @@ export async function createActivityFeedback(token: string, childId: string, inp
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  const body = await response.json() as { error?: string; feedback?: ActivityFeedback };
-  if (!response.ok || !body.feedback) throw new Error(body.error ?? 'Could not save activity feedback');
+  const body = await response.json() as { error?: unknown; feedback?: ActivityFeedback };
+  if (!response.ok || !body.feedback) throw new Error(apiError(body.error, 'Could not save activity feedback'));
   return body.feedback;
 }
 
 export async function getWeeklyCheckIns(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/check-ins`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: string; checkIns?: WeeklyCheckIn[] };
-  if (!response.ok || !body.checkIns) throw new Error(body.error ?? 'Could not load weekly check-ins');
+  const body = await response.json() as { error?: unknown; checkIns?: WeeklyCheckIn[] };
+  if (!response.ok || !body.checkIns) throw new Error(apiError(body.error, 'Could not load weekly check-ins'));
   return body.checkIns;
 }
 
 export async function createWeeklyCheckIn(token: string, childId: string, input: { wins?: string; challenge?: string; nextStep?: string }) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/check-ins`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
-  const body = await response.json() as { error?: string; checkIn?: WeeklyCheckIn };
-  if (!response.ok || !body.checkIn) throw new Error(body.error ?? 'Could not save weekly check-in');
+  const body = await response.json() as { error?: unknown; checkIn?: WeeklyCheckIn };
+  if (!response.ok || !body.checkIn) throw new Error(apiError(body.error, 'Could not save weekly check-in'));
   return body.checkIn;
 }
 
 export async function getWeeklyReminderPreference(token: string) {
   const response = await fetch(`${API_URL}/v1/reminders/weekly`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: string; preference?: WeeklyReminderPreference };
-  if (!response.ok || !body.preference) throw new Error(body.error ?? 'Could not load reminder preferences');
+  const body = await response.json() as { error?: unknown; preference?: WeeklyReminderPreference };
+  if (!response.ok || !body.preference) throw new Error(apiError(body.error, 'Could not load reminder preferences'));
   return body.preference;
 }
 
@@ -238,15 +264,15 @@ export async function updateWeeklyReminderPreference(token: string, preference: 
   const response = await fetch(`${API_URL}/v1/reminders/weekly`, {
     method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(preference),
   });
-  const body = await response.json() as { error?: string; preference?: WeeklyReminderPreference };
-  if (!response.ok || !body.preference) throw new Error(body.error ?? 'Could not save reminder preferences');
+  const body = await response.json() as { error?: unknown; preference?: WeeklyReminderPreference };
+  if (!response.ok || !body.preference) throw new Error(apiError(body.error, 'Could not save reminder preferences'));
   return body.preference;
 }
 
 export async function getSupportRequests(token: string) {
   const response = await fetch(`${API_URL}/v1/support`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: string; requests?: SupportRequest[] };
-  if (!response.ok || !body.requests) throw new Error(body.error ?? 'Could not load support requests');
+  const body = await response.json() as { error?: unknown; requests?: SupportRequest[] };
+  if (!response.ok || !body.requests) throw new Error(apiError(body.error, 'Could not load support requests'));
   return body.requests;
 }
 
@@ -254,8 +280,8 @@ export async function createSupportRequest(token: string, message: string) {
   const response = await fetch(`${API_URL}/v1/support`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }),
   });
-  const body = await response.json() as { error?: string; request?: SupportRequest };
-  if (!response.ok || !body.request) throw new Error(body.error ?? 'Could not send your support request');
+  const body = await response.json() as { error?: unknown; request?: SupportRequest };
+  if (!response.ok || !body.request) throw new Error(apiError(body.error, 'Could not send your support request'));
   return body.request;
 }
 
@@ -263,8 +289,8 @@ export async function getConversation(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/conversation`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  const body = await response.json() as { error?: string; conversation?: { id: string | null; messages: ConversationMessage[] } };
-  if (!response.ok || !body.conversation) throw new Error(body.error ?? 'Could not load conversation');
+  const body = await response.json() as { error?: unknown; conversation?: { id: string | null; messages: ConversationMessage[] } };
+  if (!response.ok || !body.conversation) throw new Error(apiError(body.error, 'Could not load conversation'));
   return body.conversation;
 }
 
@@ -274,7 +300,7 @@ export async function sendConversationMessage(token: string, childId: string, me
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message }),
   });
-  const body = await response.json() as { error?: string; messages?: ConversationMessage[] };
-  if (!response.ok || !body.messages) throw new Error(body.error ?? 'Could not send your message');
+  const body = await response.json() as { error?: unknown; messages?: ConversationMessage[] };
+  if (!response.ok || !body.messages) throw new Error(apiError(body.error, 'Could not send your message'));
   return body.messages;
 }

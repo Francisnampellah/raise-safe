@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 import { Fredoka_500Medium, Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
-import { AddChildChip, BackChip, ChildChip, Screen, TabBar, Toast, TopBar } from './src/components/ui';
+import { AddChildChip, BackChip, ChildChip, CoachButton, Screen, TabBar, Toast, TopBar } from './src/components/ui';
 import { SignInScreen, SplashScreen } from './src/screens/AuthScreens';
 import { CoachScreen } from './src/screens/CoachScreen';
 import { ReflectScreen } from './src/screens/ReflectScreen';
@@ -46,7 +46,7 @@ function Root() {
   return (
     <>
       <Screen>
-        <TopBar left={left} onHelp={() => (s.tab === 'coach' ? s.setSheet('urgent') : s.goTab('coach'))} />
+        <TopBar left={left} right={<CoachButton active={s.tab === 'coach'} onPress={() => s.goTab('coach')} />} />
         <View style={{ flex: 1 }}>
           {s.tab === 'today' ? <TodayScreen s={s} /> : null}
           {s.tab === 'coach' ? <CoachScreen s={s} /> : null}
