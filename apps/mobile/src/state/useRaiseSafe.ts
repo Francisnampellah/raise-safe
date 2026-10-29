@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory,
-  clearConversation, deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, getChildProgress, getChildren, getConversation, getDailyGuidance, getSupportRequests, getWeeklyCheckIns,
+  deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, getChildProgress, getChildren, getConversation, getDailyGuidance, getPastChat, getPastChats, startNewChat, getSupportRequests, getWeeklyCheckIns,
   getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode,
-  type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage,
+  type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage, type PastChat,
   type DailyGuidance, type DevelopmentalStage, type SupportRequest, type TrackedBehavior, type WeeklyCheckIn, type WeeklyReminderPreference,
 } from '../lib/api';
 import { clearSession, loadSession, saveSession } from '../features/auth/session';
@@ -73,6 +73,9 @@ export function useRaiseSafe() {
   const [conversationLoading, setConversationLoading] = useState(false);
   const [conversationSending, setConversationSending] = useState(false);
   const [conversationError, setConversationError] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [pastChats, setPastChats] = useState<PastChat[] | null>(null);
+  const [viewedChat, setViewedChat] = useState<{ chat: PastChat; messages: ConversationMessage[] } | null>(null);
   const [safetyMode, setSafetyMode] = useState(false);
 
   /* reflect */
@@ -354,12 +357,26 @@ export function useRaiseSafe() {
     finally { setConversationSending(false); }
   };
 
-  const clearChat = async () => {
+  const newChat = async () => {
     if (!token || !activeChild || conversationSending) return;
     setConversationError('');
-    try { await clearConversation(token, activeChild.id); setMessages([]); setSafetyMode(false); }
-    catch (error) { setConversationError(message(error, 'Could not clear the conversation')); }
+    try { await startNewChat(token, activeChild.id); setMessages([]); setSafetyMode(false); setPastChats(null); }
+    catch (error) { setConversationError(message(error, 'Could not start a new chat')); }
   };
+
+  /** Past chats are archived, not deleted; this opens the list, and `viewPastChat` shows one read-only. */
+  const openHistory = async () => {
+    if (!token || !activeChild) return;
+    setHistoryOpen(true); setViewedChat(null); setConversationError('');
+    try { setPastChats(await getPastChats(token, activeChild.id)); }
+    catch (error) { setConversationError(message(error, 'Could not load past chats')); setPastChats([]); }
+  };
+  const viewPastChat = async (chat: PastChat) => {
+    if (!token || !activeChild) return;
+    try { setViewedChat({ chat, messages: await getPastChat(token, activeChild.id, chat.id) }); }
+    catch (error) { setConversationError(message(error, 'Could not load that chat')); }
+  };
+  const closeHistory = () => { if (viewedChat) setViewedChat(null); else setHistoryOpen(false); };
 
   /* ---------- reflect ---------- */
   const saveReflection = async () => {
@@ -428,7 +445,10 @@ export function useRaiseSafe() {
 
   const openSupport = () => { setSheet(null); setCoachOpen(false); setTab('you'); setYouView('support'); };
 
-  const openCoach = () => setCoachOpen(true);
+  const openCoach = () => {
+    setCoachOpen(true); setHistoryOpen(false); setViewedChat(null);
+    if (token && activeChild) void loadConversation(activeChild.id, token);
+  };
   const closeCoach = () => setCoachOpen(false);
 
   const goTab = (next: AppTab) => {
@@ -447,7 +467,7 @@ export function useRaiseSafe() {
     wizardMode, wizardStep, setWizardStep, childName, setChildName, childAge, setChildAge, childGender, setChildGender, childInterests, setChildInterests, childChallenges, setChildChallenges, childGoals, setChildGoals,
     wizardError, wizardBusy, openWizard, closeWizard, saveChild,
     guidance, guidanceError, guidanceLoading, makePlan, feedback, feedbackLoading, feedbackError, feedbackNote, setFeedbackNote, feedbackStatus, feedbackSending, feedbackSaved, sendFeedback,
-    messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, setSafetyMode, clearChat,
+    messages, draft, setDraft, conversationLoading, conversationSending, conversationError, safetyMode, sendMessage, setSafetyMode, newChat, historyOpen, pastChats, viewedChat, openHistory, viewPastChat, closeHistory,
     checkIns, reflectStep, setReflectStep, wins, setWins, challenge, setChallenge, nextStep, setNextStep, reflectSaving, reflectError, saveReflection,
     reminder, reminderSaving, saveReminder, progress, progressLoading, progressError, loadProgress,
     development, removeBehavior, memories, memoryCategory, setMemoryCategory, memoryNote, setMemoryNote, memorySaving, memoryError, saveMemory, removeMemory,

@@ -972,7 +972,8 @@ export const ConversationMessageScalarFieldEnum = {
   source: 'source',
   why: 'why',
   attachments: 'attachments',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  archivedAt: 'archivedAt'
 } as const
 
 export type ConversationMessageScalarFieldEnum = (typeof ConversationMessageScalarFieldEnum)[keyof typeof ConversationMessageScalarFieldEnum]

@@ -324,9 +324,26 @@ export async function getConversation(token: string, childId: string) {
   return body.conversation;
 }
 
-export async function clearConversation(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error('Could not clear the conversation');
+export type PastChat = { id: string; startedAt: string; messages: number; preview: string };
+
+/** Starts a new chat; the current one is archived and the coach keeps a summary of it. */
+export async function startNewChat(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/archive`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error('Could not start a new chat');
+}
+
+export async function getPastChats(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/archive`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { chats?: PastChat[] };
+  if (!response.ok || !body.chats) throw new Error('Could not load past chats');
+  return body.chats;
+}
+
+export async function getPastChat(token: string, childId: string, chatId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/archive/${encodeURIComponent(chatId)}`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { messages?: ConversationMessage[] };
+  if (!response.ok || !body.messages) throw new Error('Could not load that chat');
+  return body.messages;
 }
 
 export async function sendConversationMessage(token: string, childId: string, message: string) {

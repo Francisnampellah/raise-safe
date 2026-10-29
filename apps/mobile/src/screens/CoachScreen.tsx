@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ArrowUp, ChatEmptyArt, CoachAvatar } from '../components/art';
@@ -108,12 +108,6 @@ function Composer({ s }: { s: RaiseSafe }) {
 export function CoachScreen({ s }: { s: RaiseSafe }) {
   const child = s.activeChild;
   const list = useRef<ScrollView>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
-  useEffect(() => {
-    if (!confirmClear) return;
-    const timer = setTimeout(() => setConfirmClear(false), 4000);
-    return () => clearTimeout(timer);
-  }, [confirmClear]);
   if (!child) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
@@ -125,25 +119,22 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
     );
   }
 
-  const empty = !s.conversationLoading && s.messages.length === 0;
+  const viewing = s.viewedChat;
+  const shown = viewing ? viewing.messages : s.messages;
+  const empty = !viewing && !s.conversationLoading && s.messages.length === 0;
+  const pastList = s.historyOpen && !viewing;
 
   return (
     <KeyboardView>
       <TopBar
         left={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close coach" onPress={s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
-              <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Close</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={s.historyOpen ? 'Back' : 'Close coach'} onPress={s.historyOpen ? s.closeHistory : s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{s.historyOpen ? 'Back' : 'Close'}</Text>
             </Pressable>
-            {s.messages.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={confirmClear ? 'Confirm clear conversation' : 'Clear conversation'}
-                disabled={s.conversationSending}
-                onPress={() => { if (confirmClear) { setConfirmClear(false); void s.clearChat(); } else setConfirmClear(true); }}
-                style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: confirmClear ? c.red : c.white, opacity: s.conversationSending ? 0.5 : 1 }}
-              >
-                <Text style={{ fontFamily: F.fig7, fontSize: 14, color: confirmClear ? c.white : c.navy }}>{confirmClear ? 'Clear chat?' : 'Clear'}</Text>
+            {!s.historyOpen && s.messages.length > 0 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Start a new chat" disabled={s.conversationSending} onPress={() => void s.newChat()} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white, opacity: s.conversationSending ? 0.5 : 1 }}>
+                <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>New chat</Text>
               </Pressable>
             ) : null}
           </View>
@@ -166,11 +157,26 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
         </View>
       ) : null}
 
-      {empty ? (
+      {pastList ? (
+        <ScrollView contentContainerStyle={{ gap: 10, padding: 16 }} style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 24, lineHeight: 28, color: c.navy }}>Past chats</Text>
+          {s.pastChats === null ? <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.gray }}>Loading…</Text> : null}
+          {s.pastChats?.length === 0 ? <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.gray }}>Nothing here yet. Chats you finish or start over from are kept here, and your coach still remembers them.</Text> : null}
+          {s.pastChats?.map((chat) => (
+            <Pressable key={chat.id} accessibilityRole="button" accessibilityLabel={`Open chat from ${new Date(chat.startedAt).toLocaleDateString()}`} onPress={() => void s.viewPastChat(chat)} style={[{ gap: 4, padding: 16, borderRadius: 20, backgroundColor: c.white }, shadow.card]}>
+              <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray }}>{new Date(chat.startedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {chat.messages} messages</Text>
+              <Text numberOfLines={2} style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.navy }}>{chat.preview || 'Conversation'}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : empty ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
           <ChatEmptyArt />
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>What feels most present today?</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>Tell me what’s going on. I’ll reply to what you share, using {child.name}’s saved profile and what you’ve told me before. Messages are processed by Google Gemini.</Text>
+          <Pressable accessibilityRole="button" onPress={() => void s.openHistory()} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>Past chats</Text>
+          </Pressable>
         </View>
       ) : (
         <ScrollView
@@ -181,8 +187,8 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
           contentContainerStyle={{ gap: 16, paddingVertical: 18, paddingHorizontal: 16 }}
           style={{ flex: 1 }}
         >
-          {s.conversationLoading ? <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>Loading your private conversation…</Text> : <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>Today</Text>}
-          {s.messages.map((m) =>
+          {s.conversationLoading ? <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>Loading your private conversation…</Text> : <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>{viewing ? `Past chat · ${new Date(viewing.chat.startedAt).toLocaleDateString()}` : 'Today'}</Text>}
+          {shown.map((m) =>
             m.role === 'parent' ? (
               <View key={m.id} style={bubbleIn}>
                 <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 23, color: c.white }}>{m.content}</Text>
@@ -213,7 +219,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
 
       {s.conversationError ? <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}><ErrorBanner title={s.conversationError} /></View> : null}
 
-      <Composer s={s} />
+      {pastList || viewing ? null : <Composer s={s} />}
     </KeyboardView>
   );
 }

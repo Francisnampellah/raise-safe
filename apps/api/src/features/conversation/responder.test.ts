@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { developmentalStage, stageChange } from '../development/stage';
 import { trendOf } from '../behavior/service';
 import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
-import { coachResponder, summarizeConversation, turnGuidance, focusGuidance, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
+import { coachResponder, summarizeConversation, turnGuidance, focusGuidance, resolveFocus, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
 
 const context = {
   name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
@@ -28,7 +28,7 @@ describe('coachResponder', () => {
 
     expect(input?.prompt).toBe('He keeps getting out of bed');
     expect(input?.history).toEqual([{ role: 'user', text: 'Bedtime is hard' }, { role: 'model', text: 'Tell me more.' }]);
-    expect(input?.system).toContain('Child: Amani, age 7');
+    expect(input?.system).toContain('THE CHILD THIS MESSAGE IS ABOUT: Amani, age 7');
     expect(input?.system).not.toContain('Joseph');
     expect(input?.system).toContain('A night light helps');
     expect(input?.system).toContain('A short drawing break helped.');
@@ -73,7 +73,7 @@ describe('coachResponder', () => {
     let system = '';
     const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
     await coachResponder.reply('hi', { ...context, gender: 'girl' }, provider);
-    expect(system).toContain('Pronouns: she/her');
+    expect(system).toContain('pronouns she/her');
     await coachResponder.reply('hi', { ...context, gender: null }, provider);
     expect(system).not.toContain('Pronouns:');
   });
@@ -127,8 +127,8 @@ describe('coachResponder', () => {
     it('gives the model the summary and an unrated plan to follow up on', async () => {
       const { box, provider } = capture();
       await coachResponder.reply('hi', { ...context, summary: 'Bath time battles; dinosaurs help.', lastPlan: { activity: 'Wash the toy dinosaur first', daysAgo: 1, rated: false } }, provider);
-      expect(box.system).toContain('Earlier conversations (summary): Bath time battles; dinosaurs help.');
-      expect(box.system).toContain('Last plan you gave (yesterday): Wash the toy dinosaur first');
+      expect(box.system).toContain('go by the name attached to each fact): Bath time battles; dinosaurs help.');
+      expect(box.system).toContain('Last plan you gave in this chat (yesterday): Wash the toy dinosaur first');
       expect(box.system).toContain('has not said how it went');
     });
 
@@ -231,7 +231,7 @@ describe('coachResponder', () => {
       let system = '';
       const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
       await coachResponder.reply('hi', { ...context, age: 3, behaviors: [{ label: 'bedtime resistance', status: 'improving', trend: 'better' }, { label: 'hitting', status: 'ongoing', trend: 'worse' }] }, provider);
-      expect(system).toContain('Developmental stage: Toddler (ages 2 to 3)');
+      expect(system).toContain("Amani's developmental stage: Toddler (ages 2 to 3)");
       expect(system).toContain('bedtime resistance (improving, getting better)');
       expect(system).toContain('hitting (ongoing, getting worse)');
     });
@@ -272,8 +272,53 @@ describe('coachResponder', () => {
       let system = '';
       const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
       await coachResponder.reply('how is zuri?', { ...context, siblings: [{ name: 'Zuri Joseph', age: 4, gender: 'girl', interests: 'bananas', challenges: 'naps', goals: null }] }, provider);
-      expect(system).toContain('Another child in the family: Zuri (age 4; she/her; loves bananas; finding hard: naps)');
+      expect(system).toContain("THE CHILD THIS MESSAGE IS ABOUT: Zuri, age 4, pronouns she/her");
+      expect(system).toContain("Zuri's interests: bananas");
+      expect(system).toContain("Zuri's difficulties: naps");
       expect(system).not.toContain('Joseph');
+    });
+
+    describe('asking about a sibling', () => {
+      const pair = {
+        ...context, name: 'Jojo Mwita', age: 7, gender: 'boy', interests: 'dinosaurs',
+        siblings: [{ name: 'Joavany Mwita', age: 3, gender: 'girl', interests: 'bubbles', challenges: null, goals: null, notes: ['afraid of dogs'] }],
+      };
+      const promptFor = async (message: string, history: { role: 'parent' | 'coach'; content: string }[] = []) => {
+        let system = '';
+        const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'ok' }; } };
+        await coachResponder.reply(message, { ...pair, history }, provider);
+        return system;
+      };
+
+      it('puts the named sibling first and labels every fact with their name', async () => {
+        const system = await promptFor('What does Joavany like?');
+        expect(system.indexOf("Joavany's interests: bubbles")).toBeGreaterThan(-1);
+        expect(system.indexOf('THE CHILD THIS MESSAGE IS ABOUT: Joavany')).toBeLessThan(system.indexOf('Another child, not the subject of this message: Jojo'));
+        expect(system).toContain("Jojo's interests: dinosaurs");
+        expect(system).toContain("Joavany's saved note: afraid of dogs");
+      });
+      it('still finds the child when the name is misspelled by a letter', async () => {
+        expect(await promptFor('How can Joavani sleep better?')).toContain('THE CHILD THIS MESSAGE IS ABOUT: Joavany');
+        expect(resolveFocus('Joavani is crying', pair).names).toEqual(['Joavany']);
+      });
+      it('does not match a different word that is two letters away', () => {
+        expect(resolveFocus('Jovial mood today', pair).kind).toBe('default');
+      });
+      it('keeps following a sibling when the next message names no one', async () => {
+        const system = await promptFor('and he will not eat', [{ role: 'parent', content: 'Joavany is being fussy' }, { role: 'coach', content: 'Tell me more.' }]);
+        expect(system).toContain('THE CHILD THIS MESSAGE IS ABOUT: Joavany');
+      });
+      it('marks both children as subjects when the parent compares them', async () => {
+        const system = await promptFor('Jojo is calm but Joavany is not');
+        expect(system.match(/THE CHILD THIS MESSAGE IS ABOUT/g)).toHaveLength(2);
+      });
+    });
+
+    it('asks the summary to attribute facts to a named child', async () => {
+      let prompt = '';
+      const provider: ChatModelProvider = { async generate(value) { prompt = value.prompt; return { text: 'notes' }; } };
+      await summarizeConversation(provider, null, [{ role: 'parent', content: 'Zuri hit Amani' }], 'Amani Joseph', ['Amani Joseph', 'Zuri Joseph']);
+      expect(prompt).toContain('All the parent\'s children: Amani, Zuri');
     });
 
     it('matches children by first name and refuses ambiguous names', () => {

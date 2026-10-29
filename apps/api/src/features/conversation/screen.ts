@@ -106,7 +106,9 @@ export async function screenMessage(
       profile: parseProfile(parsed.profile),
       behaviors: parseBehaviors(parsed.behaviors),
     };
-  } catch {
+  } catch (error) {
+    // Fails open, but not silently: a quota or outage here is why facts stop being saved.
+    console.warn('Fact extraction failed, nothing was saved from this message:', error instanceof Error ? error.message : String(error));
     return none;
   }
 }

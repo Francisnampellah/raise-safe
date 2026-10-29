@@ -10,6 +10,11 @@ import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
 import { stageChange } from '../development/stage';
 import { listBehaviors, recordBehavior, trackedLabelsByChild, trendOf } from '../behavior/service';
 
+/** Runs a task after the response where the Worker allows it; outside the Worker runtime it just starts it. */
+const deferrer = (c: { executionCtx: Pick<ExecutionContext, 'waitUntil'> }) => (task: Promise<unknown>) => {
+  try { c.executionCtx.waitUntil(task); } catch { void task; }
+};
+
 const childIdSchema = z.object({ id: z.string().uuid() });
 const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
 
@@ -35,7 +40,7 @@ const SUMMARY_BATCH = 6;
 async function loadCoachingContext(d1: D1Database, db: DatabaseClient, userId: string, childId: string, conversation: { id: string; summary: string | null }, child: CoachChild): Promise<CoachingContext> {
   const conversationId = conversation.id;
   const [recent, recentFeedback, memories, latestCheckIn, planMessages] = await Promise.all([
-    db.conversationMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: RECENT_MESSAGES, select: { role: true, content: true } }),
+    db.conversationMessage.findMany({ where: { conversationId, archivedAt: null }, orderBy: { createdAt: 'desc' }, take: RECENT_MESSAGES, select: { role: true, content: true } }),
     db.activityFeedback.findMany({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true, note: true } }),
     d1.prepare('SELECT category, note FROM child_memories WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 8').bind(childId, userId).all<{ category: string; note: string }>(),
     d1.prepare('SELECT wins, challenge, next_step AS nextStep FROM weekly_check_ins WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1').bind(childId, userId).first<{ wins: string | null; challenge: string | null; nextStep: string | null }>(),
@@ -68,15 +73,53 @@ async function findLastPlan(db: DatabaseClient, userId: string, childId: string,
   return { activity, daysAgo: Math.floor(age / 86_400_000), rated: rated > 0 };
 }
 
+/** First names of all the parent's children, so summaries can say which child each fact is about. */
+async function familyNames(db: DatabaseClient, conversationId: string): Promise<string[]> {
+  const owner = await db.conversation.findUnique({ where: { id: conversationId }, select: { userId: true } });
+  if (!owner) return [];
+  const children = await db.child.findMany({ where: { userId: owner.userId }, orderBy: { createdAt: 'asc' }, select: { name: true } });
+  return children.map((member) => member.name);
+}
+
 /** Folds messages older than the recent window into the conversation summary, off the request path. */
 async function refreshSummary(db: DatabaseClient, conversation: { id: string; summary: string | null; summarizedMessages: number }, childName: string, provider: ReturnType<typeof createConfiguredProvider>) {
   if (!provider) return;
-  const total = await db.conversationMessage.count({ where: { conversationId: conversation.id } });
+  const total = await db.conversationMessage.count({ where: { conversationId: conversation.id, archivedAt: null } });
   const foldUpTo = total - RECENT_MESSAGES;
   if (foldUpTo - conversation.summarizedMessages < SUMMARY_BATCH) return;
-  const older = await db.conversationMessage.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'asc' }, skip: conversation.summarizedMessages, take: foldUpTo - conversation.summarizedMessages, select: { role: true, content: true } });
-  const summary = await summarizeConversation(provider, conversation.summary, older.map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })), childName);
+  const older = await db.conversationMessage.findMany({ where: { conversationId: conversation.id, archivedAt: null }, orderBy: { createdAt: 'asc' }, skip: conversation.summarizedMessages, take: foldUpTo - conversation.summarizedMessages, select: { role: true, content: true } });
+  const summary = await summarizeConversation(provider, conversation.summary, older.map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })), childName, await familyNames(db, conversation.id));
   if (summary) await db.conversation.update({ where: { id: conversation.id }, data: { summary, summarizedMessages: foldUpTo } });
+}
+
+/** A chat that has been quiet this long is treated as finished and archived the next time it is opened or used. */
+const IDLE_MS = 6 * 3_600_000;
+
+type ProviderOrNull = ReturnType<typeof createConfiguredProvider>;
+type ConversationRow = { id: string; summary: string | null; summarizedMessages: number };
+
+/**
+ * Moves the current chat into the archive and leaves an empty one. Messages are kept, tagged with a shared
+ * archive time, and anything not yet folded into the rolling summary is summarised so the coach still remembers it.
+ */
+async function archiveActive(db: DatabaseClient, conversation: ConversationRow, childName: string, provider: ProviderOrNull, defer: (task: Promise<unknown>) => void) {
+  const active = await db.conversationMessage.findMany({ where: { conversationId: conversation.id, archivedAt: null }, orderBy: { createdAt: 'asc' }, select: { role: true, content: true } });
+  if (!active.length) return false;
+  const unsummarised = active.slice(conversation.summarizedMessages).map((turn) => ({ role: turn.role === 'parent' ? 'parent' as const : 'coach' as const, content: turn.content }));
+  await db.conversationMessage.updateMany({ where: { conversationId: conversation.id, archivedAt: null }, data: { archivedAt: new Date() } });
+  await db.conversation.update({ where: { id: conversation.id }, data: { summarizedMessages: 0, updatedAt: new Date() } });
+  if (provider && unsummarised.length >= 2) {
+    defer(familyNames(db, conversation.id).then((family) => summarizeConversation(provider, conversation.summary, unsummarised, childName, family))
+      .then((summary) => summary ? db.conversation.update({ where: { id: conversation.id }, data: { summary } }) : undefined)
+      .catch(() => undefined));
+  }
+  return true;
+}
+
+/** Archives the chat when its last message is older than the idle window. */
+async function archiveIfIdle(db: DatabaseClient, conversation: ConversationRow, childName: string, provider: ProviderOrNull, defer: (task: Promise<unknown>) => void) {
+  const last = await db.conversationMessage.findFirst({ where: { conversationId: conversation.id, archivedAt: null }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+  if (last && Date.now() - last.createdAt.getTime() > IDLE_MS) await archiveActive(db, conversation, childName, provider, defer);
 }
 
 export const conversationRoutes = new Hono<ConversationContext>();
@@ -85,30 +128,64 @@ conversationRoutes.use('*', requireSession);
 conversationRoutes.get('/:id/conversation', zValidator('param', childIdSchema), async (c) => {
   const { id: childId } = c.req.valid('param');
   const userId = c.get('userId');
-  const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { id: true } });
+  const db = c.get('prisma');
+  const child = await db.child.findFirst({ where: { id: childId, userId }, select: { id: true, name: true } });
   if (!child) return c.json({ error: 'Child profile not found' }, 404);
 
-  const conversation = await c.get('prisma').conversation.findUnique({
+  const existing = await db.conversation.findUnique({ where: { userId_childId: { userId, childId } }, select: { id: true, summary: true, summarizedMessages: true } });
+  if (existing) await archiveIfIdle(db, existing, child.name, createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI), deferrer(c));
+  const conversation = await db.conversation.findUnique({
     where: { userId_childId: { userId, childId } },
     select: {
       id: true,
-      messages: { orderBy: { createdAt: 'asc' }, take: 100, select: messageSelect },
+      messages: { where: { archivedAt: null }, orderBy: { createdAt: 'asc' }, take: 100, select: messageSelect },
     },
   });
   return c.json({ conversation: conversation ? { ...conversation, messages: conversation.messages.map(present) } : { id: null, messages: [] } });
 });
 
-/** Clears the chat and its rolling summary. Saved memories and tracked behaviours stay; they live on the child's profile. */
-conversationRoutes.delete('/:id/conversation', zValidator('param', childIdSchema), async (c) => {
+/** Starts a new chat. The current one is archived, not deleted, and the coach keeps a summary of it. */
+conversationRoutes.post('/:id/conversation/archive', zValidator('param', childIdSchema), async (c) => {
   const { id: childId } = c.req.valid('param');
   const userId = c.get('userId');
   const db = c.get('prisma');
-  const conversation = await db.conversation.findFirst({ where: { childId, userId }, select: { id: true } });
-  if (conversation) {
-    await db.conversationMessage.deleteMany({ where: { conversationId: conversation.id } });
-    await db.conversation.update({ where: { id: conversation.id }, data: { summary: null, summarizedMessages: 0, updatedAt: new Date() } });
-  }
+  const child = await db.child.findFirst({ where: { id: childId, userId }, select: { id: true, name: true } });
+  if (!child) return c.json({ error: 'Child profile not found' }, 404);
+  const conversation = await db.conversation.findUnique({ where: { userId_childId: { userId, childId } }, select: { id: true, summary: true, summarizedMessages: true } });
+  if (conversation) await archiveActive(db, conversation, child.name, createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI), deferrer(c));
   return c.json({ ok: true });
+});
+
+/** Past chats for a child, newest first. A chat's id is the time it was archived. */
+conversationRoutes.get('/:id/conversation/archive', zValidator('param', childIdSchema), async (c) => {
+  const { id: childId } = c.req.valid('param');
+  const userId = c.get('userId');
+  const rows = await c.get('prisma').conversationMessage.findMany({
+    where: { archivedAt: { not: null }, conversation: { userId, childId } },
+    orderBy: { createdAt: 'asc' },
+    select: { role: true, content: true, createdAt: true, archivedAt: true },
+  });
+  const chats = new Map<string, { id: string; startedAt: Date; messages: number; preview: string }>();
+  for (const row of rows) {
+    const id = row.archivedAt!.toISOString();
+    const chat = chats.get(id) ?? { id, startedAt: row.createdAt, messages: 0, preview: '' };
+    chat.messages += 1;
+    if (!chat.preview && row.role === 'parent') chat.preview = row.content.slice(0, 120);
+    chats.set(id, chat);
+  }
+  return c.json({ chats: [...chats.values()].sort((a, b) => b.id.localeCompare(a.id)).slice(0, 30) });
+});
+
+conversationRoutes.get('/:id/conversation/archive/:archivedAt', zValidator('param', z.object({ id: z.string().uuid(), archivedAt: z.string().datetime() })), async (c) => {
+  const { id: childId, archivedAt } = c.req.valid('param');
+  const userId = c.get('userId');
+  const messages = await c.get('prisma').conversationMessage.findMany({
+    where: { archivedAt: new Date(archivedAt), conversation: { userId, childId } },
+    orderBy: { createdAt: 'asc' },
+    take: 200,
+    select: messageSelect,
+  });
+  return c.json({ messages: messages.map(present) });
 });
 
 conversationRoutes.post('/:id/conversation/messages', zValidator('param', childIdSchema), zValidator('json', messageSchema), async (c) => {
@@ -131,6 +208,13 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
     update: { updatedAt: now },
     select: { id: true, summary: true, summarizedMessages: true },
   });
+  // A chat left idle is archived first and its summary awaited, so this reply already remembers it.
+  const folded: Promise<unknown>[] = [];
+  await archiveIfIdle(db, conversation, child.name, createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI), (task) => folded.push(task));
+  if (folded.length) {
+    await Promise.all(folded);
+    Object.assign(conversation, await db.conversation.findUniqueOrThrow({ where: { id: conversation.id }, select: { summary: true, summarizedMessages: true } }));
+  }
   const urgent = isUrgentSafetyConcern(message);
   // Urgent messages never reach the model, so skip gathering context for them.
   const family = await db.child.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, age: true, gender: true, interests: true, challenges: true, goals: true } });
@@ -151,6 +235,7 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
   // A cheap second pass runs alongside the reply (same latency). It double-checks safety, catching phrasing the
   // keyword check misses, and picks out lasting facts and plan outcomes to record. Only used with Gemini.
   const screener = !urgent && c.env.GEMINI_API_KEY && (c.env.AI_PROVIDER ?? '') === 'gemini' ? createGeminiProvider(c.env.GEMINI_API_KEY, c.env.AI_MODEL ?? 'gemini-3.5-flash-lite') : undefined;
+  if (!urgent && !screener) console.warn('Fact extraction is off, so nothing will be saved from chats: it needs AI_PROVIDER=gemini and a GEMINI_API_KEY secret.');
   const [reply, screen] = urgent
     ? [createSafetyEscalationReply(), null]
     : await Promise.all([
