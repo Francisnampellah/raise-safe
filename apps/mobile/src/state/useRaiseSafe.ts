@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory,
   deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, getChildProgress, getChildren, getConversation, getDailyGuidance, getPastChat, getPastChats, startNewChat, getSupportRequests, getWeeklyCheckIns,
-  getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateWeeklyReminderPreference, verifySignInCode,
+  getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateLanguage, updateWeeklyReminderPreference, verifySignInCode,
   type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage, type PastChat,
   type DailyGuidance, type DevelopmentalStage, type SupportRequest, type TrackedBehavior, type WeeklyCheckIn, type WeeklyReminderPreference,
 } from '../lib/api';
 import { clearSession, loadSession, saveSession } from '../features/auth/session';
+import { loadLanguage, saveLanguage } from '../features/auth/language';
+import { deviceLanguage, isLanguage, t as translate, translateApiError, type Language, type LanguageParams, type TranslationKey } from '../i18n';
 import type { AppTab } from '../components/ui';
 
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-const message = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 export type Sheet = null | 'urgent' | 'switcher' | 'delete-child' | 'delete-account';
 export type WizardMode = null | 'create' | 'edit';
@@ -33,6 +34,21 @@ export function useRaiseSafe() {
   const [children, setChildren] = useState<Child[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const activeChild = children.find((child) => child.id === selectedChildId) ?? children[0];
+
+  /* language */
+  const [language, setLanguageState] = useState<Language>(() => deviceLanguage());
+  const languageRef = useRef<Language>(language);
+  languageRef.current = language;
+  const tokenRef = useRef<string | null>(token);
+  tokenRef.current = token;
+  const activeChildRef = useRef<Child | undefined>(activeChild);
+  activeChildRef.current = activeChild;
+  const tr = useCallback((key: TranslationKey, params?: LanguageParams) => translate(languageRef.current, key, params), []);
+  const errorText = useCallback((error: unknown, key: TranslationKey) => {
+    const lang = languageRef.current;
+    const raw = error instanceof Error ? error.message : '';
+    return translateApiError(lang, raw, translate(lang, key));
+  }, []);
 
   /* navigation */
   const [tab, setTab] = useState<AppTab>('today');
@@ -57,6 +73,8 @@ export function useRaiseSafe() {
 
   /* plan */
   const [guidance, setGuidance] = useState<DailyGuidance | null>(null);
+  const guidanceRef = useRef<DailyGuidance | null>(guidance);
+  guidanceRef.current = guidance;
   const [guidanceError, setGuidanceError] = useState('');
   const [guidanceLoading, setGuidanceLoading] = useState(false);
   const [feedback, setFeedback] = useState<ActivityFeedback[]>([]);
@@ -105,36 +123,51 @@ export function useRaiseSafe() {
   const [supportError, setSupportError] = useState('');
   const [deleting, setDeleting] = useState(false);
 
+  /* ---------- language ---------- */
+  /** Switches the interface language, remembers it, and refreshes anything the server wrote for us. */
+  const applyLanguage = useCallback((next: Language) => {
+    if (!isLanguage(next) || next === languageRef.current) return;
+    languageRef.current = next;
+    setLanguageState(next);
+    void saveLanguage(next);
+    const authToken = tokenRef.current;
+    if (authToken) void updateLanguage(authToken, next).catch(() => undefined);
+    const child = activeChildRef.current;
+    if (!authToken || !child) return;
+    void getDevelopment(authToken, child.id, next).then(setDevelopment).catch(() => undefined);
+    if (guidanceRef.current) void getDailyGuidance(authToken, child.id, next).then(setGuidance).catch(() => undefined);
+  }, []);
+
   /* ---------- loaders ---------- */
   const loadFeedback = useCallback(async (childId: string, t: string) => {
     setFeedbackLoading(true); setFeedbackError('');
     try { setFeedback(await getActivityFeedback(t, childId)); }
-    catch (error) { setFeedbackError(message(error, 'Could not load activity updates')); }
+    catch (error) { setFeedbackError(errorText(error, 'error.feedbackLoad')); }
     finally { setFeedbackLoading(false); }
-  }, []);
+  }, [errorText]);
 
   const loadConversation = useCallback(async (childId: string, t: string) => {
     setConversationLoading(true); setConversationError('');
     try { setMessages((await getConversation(t, childId)).messages); }
-    catch (error) { setConversationError(message(error, 'Could not load conversation')); }
+    catch (error) { setConversationError(errorText(error, 'error.conversationLoad')); }
     finally { setConversationLoading(false); }
-  }, []);
+  }, [errorText]);
 
   const loadProgress = useCallback(async (childId: string, t: string) => {
     setProgressLoading(true); setProgressError('');
     try { setProgress(await getChildProgress(t, childId)); }
-    catch (error) { setProgressError(message(error, 'Check your connection and try again.')); }
+    catch (error) { setProgressError(errorText(error, 'error.connection')); }
     finally { setProgressLoading(false); }
-  }, []);
+  }, [errorText]);
 
   const loadChildData = useCallback((childId: string, t: string) => {
     void loadFeedback(childId, t);
     void loadConversation(childId, t);
     void loadProgress(childId, t);
-    void getWeeklyCheckIns(t, childId).then(setCheckIns).catch(() => setReflectError('Could not load earlier weeks.'));
-    void getDevelopment(t, childId).then(setDevelopment).catch(() => undefined);
-    void getChildMemories(t, childId).then(setMemories).catch(() => setMemoryError('Could not load saved memories.'));
-  }, [loadFeedback, loadConversation, loadProgress]);
+    void getWeeklyCheckIns(t, childId).then(setCheckIns).catch(() => setReflectError(tr('error.weeksLoad')));
+    void getDevelopment(t, childId, languageRef.current).then(setDevelopment).catch(() => undefined);
+    void getChildMemories(t, childId).then(setMemories).catch(() => setMemoryError(tr('error.memoriesLoad')));
+  }, [loadFeedback, loadConversation, loadProgress, tr]);
 
   const resetChildData = () => {
     setGuidance(null); setGuidanceError(''); setFeedback([]); setFeedbackNote(''); setFeedbackStatus(null); setFeedbackSaved(false);
@@ -153,6 +186,7 @@ export function useRaiseSafe() {
   const enterSession = useCallback(async (session: AuthResult) => {
     setToken(session.session.token);
     setParentEmail(session.user.email);
+    void updateLanguage(session.session.token, languageRef.current).catch(() => undefined);
     try {
       const kids = await getChildren(session.session.token);
       setChildren(kids);
@@ -170,7 +204,11 @@ export function useRaiseSafe() {
 
   useEffect(() => {
     void (async () => {
-      const saved = await loadSession();
+      const [saved, storedLanguage] = await Promise.all([loadSession(), loadLanguage()]);
+      if (storedLanguage) {
+        languageRef.current = storedLanguage;
+        setLanguageState(storedLanguage);
+      }
       if (saved) await enterSession(saved);
       setRestoring(false);
     })();
@@ -186,25 +224,25 @@ export function useRaiseSafe() {
   /* ---------- auth ---------- */
   const sendCode = async () => {
     const trimmed = email.trim();
-    if (!trimmed) { setAuthError('Enter your email address to get a code.'); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) { setAuthError('Enter a valid email address.'); return; }
+    if (!trimmed) { setAuthError(tr('error.emailRequired')); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) { setAuthError(tr('error.invalidEmail')); return; }
     setAuthBusy(true); setAuthError('');
     try {
-      await requestSignInCode(trimmed);
+      await requestSignInCode(trimmed, languageRef.current);
       setAwaitingCode(true); setSessionExpired(false); setCode('');
       setResendAt(Date.now() + 60_000); setNow(Date.now());
-    } catch (error) { setAuthError(message(error, 'Could not send a code')); }
+    } catch (error) { setAuthError(errorText(error, 'error.sendCode')); }
     finally { setAuthBusy(false); }
   };
 
   const verifyCode = async () => {
     setAuthBusy(true); setAuthError('');
     try {
-      const result = await verifySignInCode(email.trim(), code);
+      const result = await verifySignInCode(email.trim(), code, languageRef.current);
       await saveSession(result);
       await enterSession(result);
       setCode(''); setAwaitingCode(false);
-    } catch (error) { setAuthError(message(error, 'That code didn’t match. Check it and try again.')); }
+    } catch (error) { setAuthError(errorText(error, 'error.codeMismatch')); }
     finally { setAuthBusy(false); }
   };
 
@@ -234,8 +272,8 @@ export function useRaiseSafe() {
     const name = childName.trim();
     const ageText = childAge.trim();
     const age = ageText ? Number(ageText) : null;
-    if (!name) { setWizardError('Add your child’s name to begin their raising plan.'); setWizardStep(1); return null; }
-    if (age !== null && (!Number.isInteger(age) || age < 0 || age > 25)) { setWizardError('Enter an age from 0 to 25, or leave it blank.'); setWizardStep(1); return null; }
+    if (!name) { setWizardError(tr('error.childName')); setWizardStep(1); return null; }
+    if (age !== null && (!Number.isInteger(age) || age < 0 || age > 25)) { setWizardError(tr('error.childAge')); setWizardStep(1); return null; }
     return { name, age };
   };
 
@@ -248,7 +286,7 @@ export function useRaiseSafe() {
       if (wizardMode === 'edit' && activeChild) {
         const updated = await updateChild(token, activeChild.id, { name: valid.name, age: valid.age, gender: childGender || null, interests: childInterests.trim() || null, challenges: childChallenges.trim() || null, goals: childGoals.trim() || null });
         setChildren((list) => list.map((item) => (item.id === updated.id ? updated : item)));
-        setToast(`${updated.name}’s profile has been updated`);
+        setToast(tr('toast.profileUpdated', { name: updated.name }));
       } else {
         const created = await createChild(token, {
           name: valid.name,
@@ -262,10 +300,10 @@ export function useRaiseSafe() {
         setSelectedChildId(created.id);
         resetChildData();
         setTab('today'); setTodayView('overview');
-        setToast(`${created.name}’s raising plan is ready`);
+        setToast(tr('toast.planReady', { name: created.name }));
       }
       setWizardMode(null);
-    } catch (error) { setWizardError(message(error, 'Could not save child profile')); }
+    } catch (error) { setWizardError(errorText(error, 'error.childSave')); }
     finally { setWizardBusy(false); }
   };
 
@@ -295,8 +333,8 @@ export function useRaiseSafe() {
       resetChildData();
       if (remaining[0]) loadChildData(remaining[0].id, token);
       setSheet(null);
-      setToast(`${activeChild.name}’s profile has been removed`);
-    } catch (error) { setSheet(null); setToast(message(error, 'Could not delete. Please try again.')); }
+      setToast(tr('toast.removed', { name: activeChild.name }));
+    } catch (error) { setSheet(null); setToast(errorText(error, 'error.delete')); }
     finally { setDeleting(false); }
   };
 
@@ -305,8 +343,8 @@ export function useRaiseSafe() {
     if (!token || !activeChild) return;
     setTodayView('plan');
     setGuidanceLoading(true); setGuidanceError(''); setFeedbackStatus(null); setFeedbackSaved(false);
-    try { setGuidance(await getDailyGuidance(token, activeChild.id)); }
-    catch (error) { setGuidanceError(message(error, 'Could not create today’s guidance')); }
+    try { setGuidance(await getDailyGuidance(token, activeChild.id, languageRef.current)); }
+    catch (error) { setGuidanceError(errorText(error, 'error.guidance')); }
     finally { setGuidanceLoading(false); }
   };
 
@@ -319,7 +357,7 @@ export function useRaiseSafe() {
       setFeedback((list) => [saved, ...list]);
       void loadProgress(activeChild.id, token);
       setFeedbackNote(''); setFeedbackSaved(true);
-    } catch (error) { setFeedbackError(message(error, 'Could not save activity feedback')); setFeedbackStatus(null); }
+    } catch (error) { setFeedbackError(errorText(error, 'error.feedbackSave')); setFeedbackStatus(null); }
     finally { setFeedbackSending(false); }
   };
 
@@ -327,16 +365,19 @@ export function useRaiseSafe() {
   const sendMessage = async (quick?: string) => {
     if (!token || !activeChild) return;
     const text = (quick ?? draft).trim();
-    if (!text) { setConversationError('Write a short question or choose a quick reply.'); return; }
-    if (text.length > 1000) { setConversationError('Keep your message to 1,000 characters or fewer.'); return; }
+    if (!text) { setConversationError(tr('error.messageEmpty')); return; }
+    if (text.length > 1000) { setConversationError(tr('error.messageLong')); return; }
     setConversationSending(true); setConversationError('');
     // Show the parent's message straight away so the thinking indicator appears after it, not before.
     const pendingId = `pending-${Date.now()}`;
     setMessages((list) => [...list, { id: pendingId, role: 'parent', content: text, source: null, why: null, createdAt: new Date().toISOString() }]);
     setDraft('');
     try {
-      const created = await sendConversationMessage(token, activeChild.id, text);
+      const result = await sendConversationMessage(token, activeChild.id, text, languageRef.current);
+      const created = result.messages;
       setMessages((list) => [...list.filter((m) => m.id !== pendingId), ...created]);
+      // The server detects the language of each message; the interface follows it.
+      applyLanguage(result.language);
       // A plan made in chat becomes today's plan, so it can be rated from the Today tab too.
       const plan = created.flatMap((m) => m.attachments ?? []).find((a) => a.type === 'plan');
       if (plan?.type === 'plan') { setGuidance(plan.plan); setFeedbackStatus(null); setFeedbackSaved(false); }
@@ -344,7 +385,7 @@ export function useRaiseSafe() {
       if (attachments.some((a) => a.type === 'progress')) void loadProgress(activeChild.id, token);
       // The coach can save a memory or log feedback mid-chat; refresh those lists so other tabs match.
       if (attachments.some((a) => a.type === 'saved' && a.kind === 'memory')) void getChildMemories(token, activeChild.id).then(setMemories).catch(() => undefined);
-      if (attachments.some((a) => a.type === 'saved' && (a.kind === 'behavior' || a.kind === 'profile'))) void getDevelopment(token, activeChild.id).then(setDevelopment).catch(() => undefined);
+      if (attachments.some((a) => a.type === 'saved' && (a.kind === 'behavior' || a.kind === 'profile'))) void getDevelopment(token, activeChild.id, languageRef.current).then(setDevelopment).catch(() => undefined);
       // Profile edits can be for any child, so reload the whole family.
       if (attachments.some((a) => a.type === 'saved' && a.kind === 'profile')) void getChildren(token).then(setChildren).catch(() => undefined);
       if (attachments.some((a) => a.type === 'saved' && a.kind === 'feedback')) { void loadFeedback(activeChild.id, token); void loadProgress(activeChild.id, token); }
@@ -352,7 +393,7 @@ export function useRaiseSafe() {
     } catch (error) {
       setMessages((list) => list.filter((m) => m.id !== pendingId));
       setDraft(text);
-      setConversationError(message(error, 'Could not send your message'));
+      setConversationError(errorText(error, 'error.sendMessage'));
     }
     finally { setConversationSending(false); }
   };
@@ -361,7 +402,7 @@ export function useRaiseSafe() {
     if (!token || !activeChild || conversationSending) return;
     setConversationError('');
     try { await startNewChat(token, activeChild.id); setMessages([]); setSafetyMode(false); setPastChats(null); }
-    catch (error) { setConversationError(message(error, 'Could not start a new chat')); }
+    catch (error) { setConversationError(errorText(error, 'error.newChat')); }
   };
 
   /** Past chats are archived, not deleted; this opens the list, and `viewPastChat` shows one read-only. */
@@ -369,12 +410,12 @@ export function useRaiseSafe() {
     if (!token || !activeChild) return;
     setHistoryOpen(true); setViewedChat(null); setConversationError('');
     try { setPastChats(await getPastChats(token, activeChild.id)); }
-    catch (error) { setConversationError(message(error, 'Could not load past chats')); setPastChats([]); }
+    catch (error) { setConversationError(errorText(error, 'error.pastChats')); setPastChats([]); }
   };
   const viewPastChat = async (chat: PastChat) => {
     if (!token || !activeChild) return;
     try { setViewedChat({ chat, messages: await getPastChat(token, activeChild.id, chat.id) }); }
-    catch (error) { setConversationError(message(error, 'Could not load that chat')); }
+    catch (error) { setConversationError(errorText(error, 'error.pastChat')); }
   };
   const closeHistory = () => { if (viewedChat) setViewedChat(null); else setHistoryOpen(false); };
 
@@ -382,15 +423,15 @@ export function useRaiseSafe() {
   const saveReflection = async () => {
     if (!token || !activeChild) return;
     const input = { ...(wins.trim() ? { wins: wins.trim() } : {}), ...(challenge.trim() ? { challenge: challenge.trim() } : {}), ...(nextStep.trim() ? { nextStep: nextStep.trim() } : {}) };
-    if (!Object.keys(input).length) { setReflectError('Add at least one reflection before saving.'); setReflectStep(1); return; }
+    if (!Object.keys(input).length) { setReflectError(tr('error.reflectionEmpty')); setReflectStep(1); return; }
     setReflectSaving(true); setReflectError('');
     try {
       const saved = await createWeeklyCheckIn(token, activeChild.id, input);
       setCheckIns((list) => [saved, ...list]);
       void loadProgress(activeChild.id, token);
       setWins(''); setChallenge(''); setNextStep(''); setReflectStep(1);
-      setToast('Weekly reflection saved');
-    } catch (error) { setReflectError(message(error, 'Could not save weekly check-in')); }
+      setToast(tr('toast.reflectionSaved'));
+    } catch (error) { setReflectError(errorText(error, 'error.checkinSave')); }
     finally { setReflectSaving(false); }
   };
 
@@ -398,7 +439,7 @@ export function useRaiseSafe() {
     if (!token) return;
     setReminderSaving(true);
     try { setReminder(await updateWeeklyReminderPreference(token, { ...next, timezone: deviceTimeZone() })); }
-    catch (error) { setToast(message(error, 'Could not save reminder settings')); }
+    catch (error) { setToast(errorText(error, 'error.reminderSave')); }
     finally { setReminderSaving(false); }
   };
 
@@ -406,40 +447,40 @@ export function useRaiseSafe() {
   const saveMemory = async () => {
     if (!token || !activeChild) return;
     const note = memoryNote.trim();
-    if (!note) { setMemoryError('Write one thing you would like to remember.'); return; }
+    if (!note) { setMemoryError(tr('error.memoryEmpty')); return; }
     setMemorySaving(true); setMemoryError('');
     try {
       const saved = await createChildMemory(token, activeChild.id, { category: memoryCategory, note });
       setMemories((list) => [saved, ...list]);
       setMemoryNote('');
       void loadProgress(activeChild.id, token);
-    } catch (error) { setMemoryError(message(error, 'Could not save memory')); }
+    } catch (error) { setMemoryError(errorText(error, 'error.memorySave')); }
     finally { setMemorySaving(false); }
   };
 
   const removeBehavior = async (id: string) => {
     if (!token || !activeChild) return;
     try { await deleteBehavior(token, activeChild.id, id); setDevelopment((value) => ({ ...value, behaviors: value.behaviors.filter((item) => item.id !== id) })); }
-    catch (error) { setToast(message(error, 'Could not remove behavior')); }
+    catch (error) { setToast(errorText(error, 'error.behaviorRemove')); }
   };
 
   const removeMemory = async (id: string) => {
     if (!token || !activeChild) return;
     try { await deleteChildMemory(token, activeChild.id, id); setMemories((list) => list.filter((m) => m.id !== id)); }
-    catch (error) { setMemoryError(message(error, 'Could not delete memory')); }
+    catch (error) { setMemoryError(errorText(error, 'error.memoryDelete')); }
   };
 
   const sendSupport = async () => {
     if (!token) return;
     const text = supportMessage.trim();
-    if (text.length < 10) { setSupportError('Write at least 10 characters.'); return; }
+    if (text.length < 10) { setSupportError(tr('error.supportShort')); return; }
     setSupportSending(true); setSupportError('');
     try {
       const saved = await createSupportRequest(token, text);
       setSupportRequests((list) => [saved, ...list]);
       setSupportMessage('');
-      setToast(saved.status === 'open' ? 'Sent to our team. They can reply to your email' : 'Saved. We’ll retry delivering it');
-    } catch (error) { setSupportError(message(error, 'Could not send your support request')); }
+      setToast(tr(saved.status === 'open' ? 'toast.supportSent' : 'toast.supportSaved'));
+    } catch (error) { setSupportError(errorText(error, 'error.supportSend')); }
     finally { setSupportSending(false); }
   };
 
@@ -460,6 +501,7 @@ export function useRaiseSafe() {
   const dismissToast = useCallback(() => setToast(''), []);
 
   return {
+    language, setLanguage: applyLanguage, tr,
     restoring, email, setEmail, code, setCode, awaitingCode, authBusy, authError, sessionExpired, resendIn, token, parentEmail,
     sendCode, verifyCode, useDifferentEmail, signOut,
     children, activeChild, selectChild,

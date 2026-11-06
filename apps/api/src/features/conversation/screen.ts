@@ -1,5 +1,6 @@
 import { BEHAVIOR_STATUSES, type BehaviorStatus } from '../behavior/service';
 import { FEEDBACK_STATUSES, MEMORY_CATEGORIES, type ChatModelProvider } from './responder';
+import type { Language } from '../../lib/language';
 
 export const PROFILE_GENDERS = ['girl', 'boy', 'non_binary'] as const;
 export const PROFILE_TEXT_FIELDS = ['interests', 'challenges', 'goals'] as const;
@@ -33,13 +34,32 @@ const SCREEN_PROMPT = `You screen each message a parent sends to a parenting coa
 
 urgent: true only if the message suggests someone may be in immediate danger or serious risk right now: suicide or self-harm (the parent, a child or anyone else), abuse or violence, a child being unsafe, a medical emergency, or a threat to hurt someone. Ordinary stress, anger, exhaustion, tantrums, siblings hitting, and figures of speech ("I could kill him for that mess") are NOT urgent.
 
-memory: only when the parent states a lasting fact about a child that would help future coaching: a fear or dislike, a strength, a routine, or a strategy that works. One short note in plain words, and "child" is the child's first name if the parent named one, otherwise null. Not for moods, one-off events, today's struggle the parent is describing, questions, requests for help, or anything about the parent alone. It must still be true next month. Do not record something that belongs in the profile below. When unsure, null.
+Which child: a fact belongs to the child the parent means. The latest message decides first, and a name always wins. With no name, keep following the child the conversation is currently about (given below) rather than falling back to the chat's child. A pronoun (he, she, they) belongs to the child whose gender matches. If it is still unclear, use null for memory's child and the chat's child only for behaviours.
+
+memory: only when the parent states a lasting fact about a child that would help future coaching: a fear or dislike, a strength, a routine, or a strategy that works. One short note in plain words. "child" is the child's first name if the parent named one, otherwise the child the conversation is currently about (given below), otherwise null. Not for moods, one-off events, today's struggle the parent is describing, questions, requests for help, or anything about the parent alone, and not for likes or interests (those go in the profile's interests field). It must still be true next month. Do not repeat a fact already saved (listed below). When unsure, null.
 
 feedback: only when the parent reports how a plan, idea or activity went: completed (they did it), skipped (they did not), helpful (it worked), not_a_fit (it did not suit them). Only when a plan from the coach is mentioned below and the parent is clearly talking about it. A good day or a general win is not feedback. Add a short note if they gave detail. Otherwise null.
 
-profile: edits to a child's saved profile that the parent clearly states. Use the child's first name exactly as listed under "Children". Fields: age (a whole number, when they say a child is now or has turned an age), gender (girl, boy or non_binary, only when stated outright), interests (something the child loves or is into), challenges (an ongoing difficulty), goals (something the parent wants to work on). Only record challenges or goals when the parent explicitly asks to update, add, note or change them ("add that...", "please note...", "update her goals to..."). Describing a difficulty while asking for help is NOT such a request. Age, gender and interests can be recorded when simply stated. Use mode "add" to add to what is saved, and "replace" only when the parent says it has changed or corrects it ("not into X anymore", "actually it's Y"). Give at most 3 entries. Never invent a child that is not listed. If the message names no child, it is about the child this chat is for (given below). A profile change must be a stable fact the parent states about a specific child. What happened today, a recent incident, a mood, or a problem shared by several children is NOT a profile change. When unsure, [].
+profile: edits to a child's saved profile that the parent clearly states about their own child. Use the child's first name exactly as listed under "Children". Fields: age (a whole number, when they say their child is now or has turned an age), gender (girl, boy or non_binary, only when stated outright), interests (something the child loves or is into), challenges (an ongoing difficulty), goals (something the parent wants to work on). Only record challenges or goals when the parent explicitly asks to update, add, note or change them ("add that...", "please note...", "update her goals to..."). Describing a difficulty while asking for help is NOT such a request. Age, gender and interests can be recorded when simply stated. Use mode "add" to add to what is saved, and "replace" only when the parent says it has changed or corrects it ("not into X anymore", "actually it's Y"). Give at most 3 entries. Never invent a child that is not listed. A question or general statement is not a profile edit: "how much screen time is ok for a 7 year old?" or "what should a 5 year old eat?" states nothing about their child, so record nothing. If the message names no child, it is about the child the conversation is currently about (given below), but only when the parent is stating a fact about them. A profile change must be a stable fact the parent states about a specific child. What happened today, a recent incident, a mood, or a problem shared by several children is NOT a profile change. When unsure, [].
 
-behaviors: recurring behaviour patterns the parent describes, so progress can be tracked over time. Use the child's first name (or the chat's child if none is named). label is 2 to 4 plain lowercase words such as "bedtime resistance" or "hitting siblings"; if the pattern matches one already tracked for that child (listed below), reuse that exact label. status: emerging (newly noticed, started recently), ongoing (keeps happening), improving (happening less or getting easier), resolved (stopped or no longer a problem). note is one short detail. Record a behaviour only when the parent describes something that repeats or has changed over time, not a single incident, and not an ordinary good or bad day. Give at most 2 entries. When unsure, [].`;
+behaviors: recurring behaviour patterns the parent describes, so progress can be tracked over time. Use the child's first name (or the child the conversation is currently about if none is named). label is 2 to 4 plain lowercase words such as "bedtime resistance" or "hitting siblings"; if the pattern matches one already tracked for that child (listed below), reuse that exact label. status: emerging (newly noticed in the last few days), ongoing (keeps happening, including anything recurring for weeks), improving (happening less or getting easier), resolved (stopped or no longer a problem). note is one short detail. Record a behaviour only when the parent describes something that repeats or has changed over time, not a single incident, and not an ordinary good or bad day. One easy bedtime, one good evening or one tantrum is not a pattern and must not be recorded as improving or ongoing: improving needs the parent to say it has been happening and is now easing ("lately", "this week", "much better than it used to be"), and resolved needs them to say it stopped. For example "he went to bed without a fight tonight" is one good night, so behaviors must be []. Give at most 2 entries. When unsure, [].`;
+
+export type ScreenOptions = {
+  /** Recent turns, oldest first, as "Parent: ..." / "Coach: ..." lines. */
+  recent?: string[];
+  lastPlan?: string | null;
+  children?: string[];
+  activeChild?: string;
+  /** The child the parent is currently talking about, when it is not the chat's child. */
+  focus?: string;
+  /** Age and gender for each child, so a pronoun resolves to the right one. */
+  profiles?: { name: string; age: number | null; gender: string | null }[];
+  /** Facts already saved, by first name, so the same fact is not saved twice. */
+  memories?: Record<string, string[]>;
+  tracked?: Record<string, string[]>;
+  /** The language the parent is writing in, so notes and labels are saved in that language. */
+  language?: Language;
+};
 
 const clean = (value: unknown, maximum: number) => (typeof value === 'string' ? value.trim().slice(0, maximum) : '');
 
@@ -75,24 +95,43 @@ function parseBehaviors(raw: unknown): BehaviorUpdate[] {
   return updates;
 }
 
+/** Renders the children line with the age and gender the screener needs to resolve pronouns. */
+function childrenLines(options: ScreenOptions): string {
+  if (!options.children?.length) return 'Children: none listed, so profile must be [].';
+  const profiles = new Map((options.profiles ?? []).map((profile) => [profile.name.toLowerCase(), profile]));
+  const names = options.children.map((name) => {
+    const profile = profiles.get(name.toLowerCase());
+    const details = [profile?.gender?.replace('_', '-') ?? '', profile && profile.age !== null ? `age ${profile.age}` : ''].filter(Boolean);
+    return details.length ? `${name} (${details.join(', ')})` : name;
+  });
+  const lines = [`Children: ${names.join(', ')}`, `This chat is for: ${options.activeChild ?? options.children[0]}`];
+  if (options.focus) lines.push(`The conversation is currently about: ${options.focus}`);
+  return lines.join('\n');
+}
+
+function savedFacts(options: ScreenOptions): string {
+  const lines = Object.entries(options.memories ?? {})
+    .filter(([, notes]) => notes.length)
+    .map(([name, notes]) => `${name}:\n${notes.slice(0, 8).map((note) => `- ${note.slice(0, 160)}`).join('\n')}`);
+  return lines.length ? `Facts already saved (do not save them again or a close paraphrase):\n${lines.join('\n')}\n\n` : '';
+}
+
 /**
  * One cheap model pass that runs alongside the coach's reply. It acts as a second opinion on safety
  * (catching phrasing the keyword check misses), picks out facts and outcomes worth recording, and
  * notices edits to any child's profile. It fails open: any error means nothing is flagged or saved.
  */
-export async function screenMessage(
-  provider: ChatModelProvider,
-  message: string,
-  options: { recent?: string[]; lastPlan?: string | null; children?: string[]; activeChild?: string; tracked?: Record<string, string[]> } = {},
-): Promise<MessageScreen> {
+export async function screenMessage(provider: ChatModelProvider, message: string, options: ScreenOptions = {}): Promise<MessageScreen> {
   const none: MessageScreen = { urgent: false, memory: null, feedback: null, profile: [], behaviors: [] };
   try {
-    const recent = options.recent?.length ? `Recent messages from the parent:\n${options.recent.map((text) => `- ${text.slice(0, 300)}`).join('\n')}\n\n` : '';
+    const recent = options.recent?.length ? `Recent conversation, oldest first:\n${options.recent.map((text) => `- ${text.slice(0, 300)}`).join('\n')}\n\n` : '';
     const plan = options.lastPlan ? `The coach's latest plan suggested: ${options.lastPlan.slice(0, 240)}\n\n` : 'The coach has not given a plan yet, so feedback must be null.\n\n';
-    const children = options.children?.length ? `Children: ${options.children.join(', ')}\nThis chat is for: ${options.activeChild ?? options.children[0]}\n\n` : 'Children: none listed, so profile must be [].\n\n';
     const trackedLines = Object.entries(options.tracked ?? {}).filter(([, labels]) => labels.length).map(([name, labels]) => `${name}: ${labels.join(', ')}`);
     const tracked = trackedLines.length ? `Behaviours already tracked:\n${trackedLines.join('\n')}\n\n` : '';
-    const result = await provider.generate({ system: SCREEN_PROMPT, prompt: `${children}${tracked}${recent}${plan}Latest message:\n${message}`, temperature: 0, maxTokens: 300, json: true });
+    const language = options.language === 'sw'
+      ? 'The parent may write in Swahili or English, and may mix them. Understand both. Write the memory note, feedback note, behaviour label and behaviour note in Swahili, keeping the parent\'s own words where possible. If the same behaviour is already tracked under an English label, reuse that exact label so it is not tracked twice.'
+      : 'The parent may write in Swahili or English, and may mix them. Understand both. Write the memory note, feedback note, behaviour label and behaviour note in English. If the same behaviour is already tracked under a Swahili label, reuse that exact label so it is not tracked twice.';
+    const result = await provider.generate({ system: SCREEN_PROMPT, prompt: `${childrenLines(options)}\n\n${savedFacts(options)}${tracked}${language}\n\n${recent}${plan}Latest message:\n${message}`, temperature: 0, maxTokens: 300, json: true });
     const parsed = JSON.parse(/\{[\s\S]*\}/.exec(result.text)?.[0] ?? '{}') as Record<string, any>;
     const category = MEMORY_CATEGORIES.find((item) => item === parsed.memory?.category);
     const memoryNote = clean(parsed.memory?.note, 200);

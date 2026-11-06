@@ -28,6 +28,7 @@ export type UserMinAggregateOutputType = {
   id: string | null
   email: string | null
   passwordHash: string | null
+  language: string | null
   createdAt: Date | null
 }
 
@@ -35,6 +36,7 @@ export type UserMaxAggregateOutputType = {
   id: string | null
   email: string | null
   passwordHash: string | null
+  language: string | null
   createdAt: Date | null
 }
 
@@ -42,6 +44,7 @@ export type UserCountAggregateOutputType = {
   id: number
   email: number
   passwordHash: number
+  language: number
   createdAt: number
   _all: number
 }
@@ -51,6 +54,7 @@ export type UserMinAggregateInputType = {
   id?: true
   email?: true
   passwordHash?: true
+  language?: true
   createdAt?: true
 }
 
@@ -58,6 +62,7 @@ export type UserMaxAggregateInputType = {
   id?: true
   email?: true
   passwordHash?: true
+  language?: true
   createdAt?: true
 }
 
@@ -65,6 +70,7 @@ export type UserCountAggregateInputType = {
   id?: true
   email?: true
   passwordHash?: true
+  language?: true
   createdAt?: true
   _all?: true
 }
@@ -145,6 +151,7 @@ export type UserGroupByOutputType = {
   id: string
   email: string
   passwordHash: string
+  language: string
   createdAt: Date
   _count: UserCountAggregateOutputType | null
   _min: UserMinAggregateOutputType | null
@@ -173,6 +180,7 @@ export type UserWhereInput = {
   id?: Prisma.StringFilter<"User"> | string
   email?: Prisma.StringFilter<"User"> | string
   passwordHash?: Prisma.StringFilter<"User"> | string
+  language?: Prisma.StringFilter<"User"> | string
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   sessions?: Prisma.SessionListRelationFilter
   children?: Prisma.ChildListRelationFilter
@@ -184,6 +192,7 @@ export type UserOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
+  language?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   sessions?: Prisma.SessionOrderByRelationAggregateInput
   children?: Prisma.ChildOrderByRelationAggregateInput
@@ -198,6 +207,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   passwordHash?: Prisma.StringFilter<"User"> | string
+  language?: Prisma.StringFilter<"User"> | string
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   sessions?: Prisma.SessionListRelationFilter
   children?: Prisma.ChildListRelationFilter
@@ -209,6 +219,7 @@ export type UserOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
+  language?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
   _max?: Prisma.UserMaxOrderByAggregateInput
@@ -222,6 +233,7 @@ export type UserScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"User"> | string
   email?: Prisma.StringWithAggregatesFilter<"User"> | string
   passwordHash?: Prisma.StringWithAggregatesFilter<"User"> | string
+  language?: Prisma.StringWithAggregatesFilter<"User"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
 
@@ -229,6 +241,7 @@ export type UserCreateInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   children?: Prisma.ChildCreateNestedManyWithoutUserInput
@@ -240,6 +253,7 @@ export type UserUncheckedCreateInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   children?: Prisma.ChildUncheckedCreateNestedManyWithoutUserInput
@@ -251,6 +265,7 @@ export type UserUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   children?: Prisma.ChildUpdateManyWithoutUserNestedInput
@@ -262,6 +277,7 @@ export type UserUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   children?: Prisma.ChildUncheckedUpdateManyWithoutUserNestedInput
@@ -273,6 +289,7 @@ export type UserCreateManyInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
 }
 
@@ -280,6 +297,7 @@ export type UserUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -287,6 +305,7 @@ export type UserUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -294,6 +313,7 @@ export type UserCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
+  language?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -301,6 +321,7 @@ export type UserMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
+  language?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -308,6 +329,7 @@ export type UserMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
+  language?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -384,6 +406,7 @@ export type UserCreateWithoutSessionsInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   children?: Prisma.ChildCreateNestedManyWithoutUserInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutUserInput
@@ -394,6 +417,7 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   children?: Prisma.ChildUncheckedCreateNestedManyWithoutUserInput
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutUserInput
@@ -420,6 +444,7 @@ export type UserUpdateWithoutSessionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   children?: Prisma.ChildUpdateManyWithoutUserNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutUserNestedInput
@@ -430,6 +455,7 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   children?: Prisma.ChildUncheckedUpdateManyWithoutUserNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutUserNestedInput
@@ -440,6 +466,7 @@ export type UserCreateWithoutChildrenInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutUserInput
@@ -450,6 +477,7 @@ export type UserUncheckedCreateWithoutChildrenInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutUserInput
@@ -476,6 +504,7 @@ export type UserUpdateWithoutChildrenInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutUserNestedInput
@@ -486,6 +515,7 @@ export type UserUncheckedUpdateWithoutChildrenInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutUserNestedInput
@@ -496,6 +526,7 @@ export type UserCreateWithoutActivityFeedbackInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   children?: Prisma.ChildCreateNestedManyWithoutUserInput
@@ -506,6 +537,7 @@ export type UserUncheckedCreateWithoutActivityFeedbackInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   children?: Prisma.ChildUncheckedCreateNestedManyWithoutUserInput
@@ -532,6 +564,7 @@ export type UserUpdateWithoutActivityFeedbackInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   children?: Prisma.ChildUpdateManyWithoutUserNestedInput
@@ -542,6 +575,7 @@ export type UserUncheckedUpdateWithoutActivityFeedbackInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   children?: Prisma.ChildUncheckedUpdateManyWithoutUserNestedInput
@@ -552,6 +586,7 @@ export type UserCreateWithoutConversationsInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   children?: Prisma.ChildCreateNestedManyWithoutUserInput
@@ -562,6 +597,7 @@ export type UserUncheckedCreateWithoutConversationsInput = {
   id: string
   email: string
   passwordHash: string
+  language?: string
   createdAt: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   children?: Prisma.ChildUncheckedCreateNestedManyWithoutUserInput
@@ -588,6 +624,7 @@ export type UserUpdateWithoutConversationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   children?: Prisma.ChildUpdateManyWithoutUserNestedInput
@@ -598,6 +635,7 @@ export type UserUncheckedUpdateWithoutConversationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  language?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   children?: Prisma.ChildUncheckedUpdateManyWithoutUserNestedInput
@@ -666,6 +704,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   id?: boolean
   email?: boolean
   passwordHash?: boolean
+  language?: boolean
   createdAt?: boolean
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
   children?: boolean | Prisma.User$childrenArgs<ExtArgs>
@@ -678,6 +717,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   id?: boolean
   email?: boolean
   passwordHash?: boolean
+  language?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["user"]>
 
@@ -685,6 +725,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   id?: boolean
   email?: boolean
   passwordHash?: boolean
+  language?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["user"]>
 
@@ -692,10 +733,11 @@ export type UserSelectScalar = {
   id?: boolean
   email?: boolean
   passwordHash?: boolean
+  language?: boolean
   createdAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "passwordHash" | "createdAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "passwordHash" | "language" | "createdAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
   children?: boolean | Prisma.User$childrenArgs<ExtArgs>
@@ -718,6 +760,10 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     id: string
     email: string
     passwordHash: string
+    /**
+     * * 'en' or 'sw'; used for reminder emails and as the default reply language.
+     */
+    language: string
     createdAt: Date
   }, ExtArgs["result"]["user"]>
   composites: {}
@@ -1149,6 +1195,7 @@ export interface UserFieldRefs {
   readonly id: Prisma.FieldRef<"User", 'String'>
   readonly email: Prisma.FieldRef<"User", 'String'>
   readonly passwordHash: Prisma.FieldRef<"User", 'String'>
+  readonly language: Prisma.FieldRef<"User", 'String'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
 }
     

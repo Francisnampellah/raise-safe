@@ -7,9 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.raisesafe.mobile"
     },
     "android": {
+      "package": "com.raisesafe.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#0071DC",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -32,6 +34,11 @@
           "imageWidth": 220
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0c5f10b1-8682-4776-8c75-7bfc24a0c6f7"
+      }
+    }
   }
 }

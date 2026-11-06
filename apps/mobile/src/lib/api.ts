@@ -112,21 +112,29 @@ export async function logIn(email: string, password: string) {
   return body as AuthResult;
 }
 
-export async function requestSignInCode(email: string) {
+export async function requestSignInCode(email: string, language: 'en' | 'sw') {
   const response = await fetch(`${API_URL}/v1/auth/request-code`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, language }),
   });
   const body = await response.json() as { error?: unknown };
   if (!response.ok) throw new Error(apiError(body.error, 'Could not send a sign-in code'));
 }
 
-export async function verifySignInCode(email: string, code: string) {
+export async function verifySignInCode(email: string, code: string, language: 'en' | 'sw') {
   const response = await fetch(`${API_URL}/v1/auth/verify-code`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code, language }),
   });
   const body = await response.json() as { error?: unknown } & Partial<AuthResult>;
   if (!response.ok || !body.user || !body.session) throw new Error(apiError(body.error, 'Could not verify your sign-in code'));
   return body as AuthResult;
+}
+
+/** Keeps reminder emails and new codes in the language the parent is reading in. */
+export async function updateLanguage(token: string, language: 'en' | 'sw') {
+  const response = await fetch(`${API_URL}/v1/auth/language`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ language }),
+  });
+  if (!response.ok) throw new Error('Could not save your language preference');
 }
 
 export async function logOut(token: string) {
@@ -196,8 +204,8 @@ export type TrackedBehavior = {
   trend: 'better' | 'worse' | 'steady' | 'new'; history: { status: BehaviorStatus; note: string | null; createdAt: string }[];
 };
 
-export async function getDevelopment(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/development`, { headers: { Authorization: `Bearer ${token}` } });
+export async function getDevelopment(token: string, childId: string, language: 'en' | 'sw' = 'en') {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/development?lang=${language}`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await response.json() as { error?: unknown; stage?: DevelopmentalStage | null; behaviors?: TrackedBehavior[] };
   if (!response.ok || !body.behaviors) throw new Error(apiError(body.error, 'Could not load development'));
   return { stage: body.stage ?? null, behaviors: body.behaviors };
@@ -233,8 +241,8 @@ export async function deleteChildMemory(token: string, childId: string, memoryId
   }
 }
 
-export async function getDailyGuidance(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/guidance`, {
+export async function getDailyGuidance(token: string, childId: string, language: 'en' | 'sw' = 'en') {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/guidance?lang=${language}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const body = await response.json() as { error?: unknown; guidance?: DailyGuidance };
@@ -346,13 +354,13 @@ export async function getPastChat(token: string, childId: string, chatId: string
   return body.messages;
 }
 
-export async function sendConversationMessage(token: string, childId: string, message: string) {
+export async function sendConversationMessage(token: string, childId: string, message: string, language: 'en' | 'sw') {
   const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, language }),
   });
-  const body = await response.json() as { error?: unknown; messages?: ConversationMessage[] };
+  const body = await response.json() as { error?: unknown; messages?: ConversationMessage[]; language?: 'en' | 'sw' };
   if (!response.ok || !body.messages) throw new Error(apiError(body.error, 'Could not send your message'));
-  return body.messages;
+  return { messages: body.messages, language: body.language ?? language };
 }

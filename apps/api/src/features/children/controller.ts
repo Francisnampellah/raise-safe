@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { createDailyGuidance } from '../guidance/plan';
+import { asLanguage } from '../../lib/language';
 import * as childrenService from './service';
 
 export type ChildrenContext = { Bindings: { DB: D1Database }; Variables: { userId: string; prisma: import('../../lib/prisma').DatabaseClient } };
@@ -11,7 +12,7 @@ export const childrenController = {
   list: async (c: ChildrenHttpContext) => c.json({ children: await childrenService.listChildren(c.get('prisma'), c.get('userId')) }),
   guidance: async (c: ChildrenHttpContext, childId: string) => {
     const profile = await childrenService.getGuidanceProfile(c.get('prisma'), c.get('userId'), childId);
-    return profile ? c.json({ guidance: createDailyGuidance(profile) }) : notFound(c);
+    return profile ? c.json({ guidance: createDailyGuidance(profile, asLanguage(c.req.query('lang'))) }) : notFound(c);
   },
   listFeedback: async (c: ChildrenHttpContext, childId: string) => {
     const feedback = await childrenService.listActivityFeedback(c.get('prisma'), c.get('userId'), childId);

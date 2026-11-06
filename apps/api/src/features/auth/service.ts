@@ -1,5 +1,6 @@
 import { sendTransactionalEmail } from '../../services/email.service';
 import type { DatabaseClient } from '../../lib/prisma';
+import { asLanguage, type Language } from '../../lib/language';
 import { hashPassword, hashToken, verifyPassword } from './password';
 
 export type AuthEnvironment = { DB: D1Database; RESEND_API_KEY?: string; EMAIL_FROM?: string };
@@ -34,7 +35,7 @@ async function issueSession(db: DatabaseClient, userId: string) {
   return { token, expiresAt };
 }
 
-export async function requestCode(env: AuthEnvironment, email: string) {
+export async function requestCode(env: AuthEnvironment, email: string, language: Language = 'en') {
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM) throw new AuthServiceError(503, 'Email sign-in is not configured yet.');
   const latest = await env.DB.prepare('SELECT created_at AS createdAt FROM email_auth_codes WHERE email = ? ORDER BY created_at DESC LIMIT 1').bind(email).first<{ createdAt: string }>();
   if (latest && Date.now() - Date.parse(latest.createdAt) < 60_000) throw new AuthServiceError(429, 'Please wait one minute before requesting another code.');
@@ -43,7 +44,9 @@ export async function requestCode(env: AuthEnvironment, email: string) {
   const now = new Date();
   await env.DB.prepare('INSERT INTO email_auth_codes (id, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, 0, ?)').bind(id, email, await hashToken(`${id}:${code}`), new Date(now.getTime() + 600_000).toISOString(), now.toISOString()).run();
   try {
-    const sent = await sendTransactionalEmail(env, { to: email, subject: 'Your Raise Safe sign-in code', text: `Your Raise Safe sign-in code is ${code}. It expires in 10 minutes. Do not share this code.` });
+    const sent = await sendTransactionalEmail(env, language === 'sw'
+      ? { to: email, subject: 'Nambari yako ya kuingia Raise Safe', text: `Nambari yako ya kuingia Raise Safe ni ${code}. Inaisha baada ya dakika 10. Usishirikishe nambari hii.` }
+      : { to: email, subject: 'Your Raise Safe sign-in code', text: `Your Raise Safe sign-in code is ${code}. It expires in 10 minutes. Do not share this code.` });
     if (!sent) throw new Error('Email provider rejected the request');
   } catch (error) {
     await env.DB.prepare('DELETE FROM email_auth_codes WHERE id = ?').bind(id).run();
@@ -52,7 +55,7 @@ export async function requestCode(env: AuthEnvironment, email: string) {
   }
 }
 
-export async function verifyCode(db: DatabaseClient, env: AuthEnvironment, email: string, code: string) {
+export async function verifyCode(db: DatabaseClient, env: AuthEnvironment, email: string, code: string, language: Language = 'en') {
   const now = new Date();
   const challenge = await env.DB.prepare('SELECT id, code_hash AS codeHash, attempts FROM email_auth_codes WHERE email = ? AND consumed_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1').bind(email, now.toISOString()).first<{ id: string; codeHash: string; attempts: number }>();
   if (!challenge || !matches(await hashToken(`${challenge.id}:${code}`), challenge.codeHash)) {
@@ -66,7 +69,7 @@ export async function verifyCode(db: DatabaseClient, env: AuthEnvironment, email
   if (consumed.meta.changes !== 1) throw new AuthServiceError(401, 'That code has already been used.');
   let user = await db.user.findUnique({ where: { email } });
   if (!user) {
-    try { user = await db.user.create({ data: { id: crypto.randomUUID(), email, passwordHash: 'passwordless:v1', createdAt: now } }); }
+    try { user = await db.user.create({ data: { id: crypto.randomUUID(), email, passwordHash: 'passwordless:v1', language, createdAt: now } }); }
     catch (error) {
       if (!isUniqueConstraintError(error)) throw new AuthServiceError(503, 'Account setup is temporarily unavailable. Please try again.');
       user = await db.user.findUnique({ where: { email } });
@@ -105,4 +108,11 @@ export async function logOut(db: DatabaseClient, token: string) {
 export async function deleteAccount(db: DatabaseClient, userId: string) {
   const deleted = await db.user.deleteMany({ where: { id: userId } });
   if (deleted.count !== 1) throw new AuthServiceError(404, 'Account not found');
+}
+
+/** Remembers the language the parent is using, so reminder emails match it. */
+export async function setLanguage(env: AuthEnvironment, userId: string, language: Language) {
+  const updated = await env.DB.prepare('UPDATE users SET language = ? WHERE id = ?').bind(asLanguage(language), userId).run();
+  if (updated.meta.changes !== 1) throw new AuthServiceError(404, 'Account not found');
+  return asLanguage(language);
 }

@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import { developmentalStage } from '../development/stage';
+import { asLanguage } from '../../lib/language';
 import type { DatabaseClient } from '../../lib/prisma';
 import { deleteBehavior, listBehaviors, trendOf } from './service';
 
@@ -19,7 +20,7 @@ behaviorRoutes.get('/:id/development', zValidator('param', childIdSchema), async
   const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { age: true } });
   if (!child) return c.json({ error: 'Child profile not found' }, 404);
   const behaviors = (await listBehaviors(c.env.DB, userId, childId)).map((behavior) => ({ ...behavior, trend: trendOf(behavior) }));
-  return c.json({ stage: developmentalStage(child.age), behaviors });
+  return c.json({ stage: developmentalStage(child.age, asLanguage(c.req.query('lang'))), behaviors });
 });
 
 behaviorRoutes.delete('/:id/behaviors/:behaviorId', zValidator('param', behaviorIdSchema), async (c) => {

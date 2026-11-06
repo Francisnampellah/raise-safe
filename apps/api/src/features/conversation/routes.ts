@@ -4,11 +4,12 @@ import { z } from 'zod';
 import * as childrenService from '../children/service';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
-import { coachResponder, createConfiguredProvider, createGeminiProvider, summarizeConversation, type ChatAttachment, type CoachingContext } from './responder';
+import { coachResponder, createConfiguredProvider, createGeminiProvider, resolveFocus, summarizeConversation, type ChatAttachment, type CoachingContext } from './responder';
 import { createSafetyEscalationReply, isUrgentSafetyConcern } from '../safety/escalation';
 import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
 import { stageChange } from '../development/stage';
 import { listBehaviors, recordBehavior, trackedLabelsByChild, trendOf } from '../behavior/service';
+import { asLanguage, detectLanguage, type Language } from '../../lib/language';
 
 /** Runs a task after the response where the Worker allows it; outside the Worker runtime it just starts it. */
 const deferrer = (c: { executionCtx: Pick<ExecutionContext, 'waitUntil'> }) => (task: Promise<unknown>) => {
@@ -16,7 +17,7 @@ const deferrer = (c: { executionCtx: Pick<ExecutionContext, 'waitUntil'> }) => (
 };
 
 const childIdSchema = z.object({ id: z.string().uuid() });
-const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
+const messageSchema = z.object({ message: z.string().trim().min(1).max(1000), language: z.enum(['en', 'sw']).optional() });
 
 type ConversationContext = { Bindings: { DB: D1Database; AI: Ai; AI_PROVIDER?: string; AI_MODEL?: string; GEMINI_API_KEY?: string }; Variables: { userId: string; prisma: DatabaseClient } };
 
@@ -32,6 +33,14 @@ function present<T extends { attachments: string | null }>(message: T) {
 type CoachChild = { name: string; age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+const normalizeNote = (value: string) => value.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Saved chips are shown to the parent, so statuses follow their language.
+const STATUS_TEXT: Record<Language, Record<string, string>> = {
+  en: { emerging: 'emerging', ongoing: 'ongoing', improving: 'improving', resolved: 'resolved', completed: 'completed', skipped: 'skipped', helpful: 'helpful', not_a_fit: 'not a fit' },
+  sw: { emerging: 'imeanza', ongoing: 'inaendelea', improving: 'inaboreka', resolved: 'imekwisha', completed: 'imekamilika', skipped: 'imeachwa', helpful: 'ilisaidia', not_a_fit: 'haikufaa' },
+};
+const statusText = (language: Language, status: string) => STATUS_TEXT[language][status] ?? status.replaceAll('_', ' ');
 
 const RECENT_MESSAGES = 12;
 const HOURLY_MESSAGE_LIMIT = 40;
@@ -82,13 +91,13 @@ async function familyNames(db: DatabaseClient, conversationId: string): Promise<
 }
 
 /** Folds messages older than the recent window into the conversation summary, off the request path. */
-async function refreshSummary(db: DatabaseClient, conversation: { id: string; summary: string | null; summarizedMessages: number }, childName: string, provider: ReturnType<typeof createConfiguredProvider>) {
+async function refreshSummary(db: DatabaseClient, conversation: { id: string; summary: string | null; summarizedMessages: number }, childName: string, provider: ReturnType<typeof createConfiguredProvider>, language: Language = 'en') {
   if (!provider) return;
   const total = await db.conversationMessage.count({ where: { conversationId: conversation.id, archivedAt: null } });
   const foldUpTo = total - RECENT_MESSAGES;
   if (foldUpTo - conversation.summarizedMessages < SUMMARY_BATCH) return;
   const older = await db.conversationMessage.findMany({ where: { conversationId: conversation.id, archivedAt: null }, orderBy: { createdAt: 'asc' }, skip: conversation.summarizedMessages, take: foldUpTo - conversation.summarizedMessages, select: { role: true, content: true } });
-  const summary = await summarizeConversation(provider, conversation.summary, older.map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })), childName, await familyNames(db, conversation.id));
+  const summary = await summarizeConversation(provider, conversation.summary, older.map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })), childName, await familyNames(db, conversation.id), language);
   if (summary) await db.conversation.update({ where: { id: conversation.id }, data: { summary, summarizedMessages: foldUpTo } });
 }
 
@@ -190,7 +199,10 @@ conversationRoutes.get('/:id/conversation/archive/:archivedAt', zValidator('para
 
 conversationRoutes.post('/:id/conversation/messages', zValidator('param', childIdSchema), zValidator('json', messageSchema), async (c) => {
   const { id: childId } = c.req.valid('param');
-  const { message } = c.req.valid('json');
+  const { message, language: hintedLanguage } = c.req.valid('json');
+  // Each message is answered in its own language; short messages ("ok", "asante") keep the language
+  // the app was already using.
+  const language: Language = detectLanguage(message, asLanguage(hintedLanguage));
   const userId = c.get('userId');
   const child = await c.get('prisma').child.findFirst({
     where: { id: childId, userId },
@@ -227,9 +239,21 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
   const activeBehaviors = urgent ? [] : await listBehaviors(c.env.DB, userId, childId);
   const context = urgent ? undefined : {
     ...(await loadCoachingContext(c.env.DB, db, userId, childId, conversation, child)),
+    language,
     siblings: family.filter((member) => member.id !== childId).map((member) => ({ ...member, notes: siblingNotes.get(member.id) ?? [] })),
     behaviors: activeBehaviors.filter((behavior) => behavior.status !== 'resolved' || Date.now() - Date.parse(behavior.updatedAt) < 14 * 86_400_000).map((behavior) => ({ label: behavior.label, status: behavior.status, trend: trendOf(behavior) })),
   };
+  // The screening pass records facts, so it must follow the child the coach is answering about,
+  // not just the chat's own child.
+  const focus = context ? resolveFocus(message, context) : null;
+  const focusChild = focus?.names.length === 1 ? family.find((member) => firstName(member.name).toLowerCase() === focus.names[0]!.toLowerCase()) : undefined;
+  const recentTurns = (context?.history ?? []).slice(-4).map((turn) => `${turn.role === 'parent' ? 'Parent' : 'Coach'}: ${turn.content}`);
+  const savedFacts: Record<string, string[]> = {};
+  if (context?.memories?.length) savedFacts[firstName(child.name)] = context.memories.map((memory) => memory.note);
+  for (const [id, notes] of siblingNotes) {
+    const member = family.find((item) => item.id === id);
+    if (member) savedFacts[firstName(member.name)] = notes;
+  }
   const provider = createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL, geminiApiKey: c.env.GEMINI_API_KEY }, c.env.AI);
   const tools = { async getProgress() { return (await childrenService.getProgress(db, c.env.DB, userId, childId))!; } };
   // A cheap second pass runs alongside the reply (same latency). It double-checks safety, catching phrasing the
@@ -237,18 +261,33 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
   const screener = !urgent && c.env.GEMINI_API_KEY && (c.env.AI_PROVIDER ?? '') === 'gemini' ? createGeminiProvider(c.env.GEMINI_API_KEY, c.env.AI_MODEL ?? 'gemini-3.5-flash-lite') : undefined;
   if (!urgent && !screener) console.warn('Fact extraction is off, so nothing will be saved from chats: it needs AI_PROVIDER=gemini and a GEMINI_API_KEY secret.');
   const [reply, screen] = urgent
-    ? [createSafetyEscalationReply(), null]
+    ? [createSafetyEscalationReply(language), null]
     : await Promise.all([
       coachResponder.reply(message, context!, provider, tools),
-      screener ? screenMessage(screener, message, { recent: (context?.history ?? []).filter((turn) => turn.role === 'parent').slice(-3).map((turn) => turn.content), lastPlan: context?.lastPlan?.activity ?? null, children: family.map((member) => firstName(member.name)), activeChild: firstName(child.name), tracked: Object.fromEntries(family.map((member) => [firstName(member.name), tracked.get(member.id) ?? []])) }) : Promise.resolve(null),
+      screener ? screenMessage(screener, message, {
+        recent: recentTurns,
+        lastPlan: context?.lastPlan?.activity ?? null,
+        children: family.map((member) => firstName(member.name)),
+        activeChild: firstName(child.name),
+        focus: focus?.names.join(' and '),
+        profiles: family.map((member) => ({ name: firstName(member.name), age: member.age, gender: member.gender })),
+        memories: savedFacts,
+        tracked: Object.fromEntries(family.map((member) => [firstName(member.name), tracked.get(member.id) ?? []])),
+        language,
+      }) : Promise.resolve(null),
     ]);
   const flagged = urgent || screen?.urgent === true;
-  const finalReply = flagged ? createSafetyEscalationReply() : { ...reply, attachments: [...(reply.attachments ?? [])] };
+  const finalReply = flagged ? createSafetyEscalationReply(language) : { ...reply, attachments: [...(reply.attachments ?? [])] };
   if (!flagged && screen) {
-    // A memory belongs to the child the parent named; with no name it is about the child this chat is for.
-    const memoryChild = screen.memory?.child ? findChildByName(family, screen.memory.child) : family.find((member) => member.id === childId);
+    // A memory belongs to the child the parent named, otherwise the child the conversation is about.
+    const memoryChild = screen.memory?.child ? findChildByName(family, screen.memory.child) : focusChild ?? family.find((member) => member.id === childId);
     if (screen.memory && memoryChild) {
-      const duplicate = await c.env.DB.prepare('SELECT 1 AS found FROM child_memories WHERE child_id = ? AND user_id = ? AND LOWER(note) = ? LIMIT 1').bind(memoryChild.id, userId, screen.memory.note.toLowerCase()).first();
+      const { results: existing } = await c.env.DB.prepare('SELECT note FROM child_memories WHERE child_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 20').bind(memoryChild.id, userId).all<{ note: string }>();
+      const note = normalizeNote(screen.memory.note);
+      const duplicate = existing.some((row) => {
+        const saved = normalizeNote(row.note);
+        return saved === note || (note.length > 15 && (saved.includes(note) || note.includes(saved)));
+      });
       if (!duplicate) {
         await c.env.DB.prepare('INSERT INTO child_memories (id, user_id, child_id, category, note, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), userId, memoryChild.id, screen.memory.category, screen.memory.note, new Date().toISOString()).run();
         finalReply.attachments!.push({ type: 'saved', kind: 'memory', text: memoryChild.id === childId ? screen.memory.note : `${firstName(memoryChild.name)}: ${screen.memory.note}` });
@@ -257,25 +296,26 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
     // Edits the parent stated to any child's profile, matched by first name so no switching is needed.
     // Behaviour patterns are tracked over time (emerging, ongoing, improving, resolved) for the child named.
     for (const update of screen.behaviors) {
-      const target = update.child ? findChildByName(family, update.child) : family.find((member) => member.id === childId);
+      const target = update.child ? findChildByName(family, update.child) : focusChild ?? family.find((member) => member.id === childId);
       if (!target) continue;
       const recorded = await recordBehavior(c.env.DB, userId, target.id, update);
-      if (recorded) finalReply.attachments!.push({ type: 'saved', kind: 'behavior', text: `${firstName(target.name)}: ${recorded.label}, ${recorded.status}` });
+      if (recorded) finalReply.attachments!.push({ type: 'saved', kind: 'behavior', text: `${firstName(target.name)}: ${recorded.label}, ${statusText(language, recorded.status)}` });
     }
     for (const update of screen.profile) {
       const target = findChildByName(family, update.child);
       if (!target) continue;
       const applied = applyProfileUpdate(target, update);
       if (!applied) continue;
-      const movedTo = update.field === 'age' ? stageChange(target.age, update.value) : null;
+      const movedTo = update.field === 'age' ? stageChange(target.age, update.value, language) : null;
       await childrenService.updateChild(db, userId, target.id, applied.changes);
       Object.assign(target, applied.changes);
-      finalReply.attachments!.push({ type: 'saved', kind: 'profile', text: `${firstName(target.name)} ${applied.text}${movedTo ? `, now ${movedTo.label.toLowerCase()} stage` : ''}` });
+      const movedText = movedTo ? (language === 'sw' ? `, sasa hatua ya ${movedTo.label.toLowerCase()}` : `, now ${movedTo.label.toLowerCase()} stage`) : '';
+      finalReply.attachments!.push({ type: 'saved', kind: 'profile', text: `${firstName(target.name)} ${applied.text}${movedText}` });
     }
     // Only record an outcome when there is a recent plan to attach it to.
     if (screen.feedback && context?.lastPlan && !context.lastPlan.rated) {
       await db.activityFeedback.create({ data: { id: crypto.randomUUID(), userId, childId, status: screen.feedback.status, note: screen.feedback.note ?? null, createdAt: new Date() } });
-      finalReply.attachments!.push({ type: 'saved', kind: 'feedback', text: screen.feedback.status.replaceAll('_', ' ') });
+      finalReply.attachments!.push({ type: 'saved', kind: 'feedback', text: statusText(language, screen.feedback.status) });
     }
   }
   const parentMessage = await db.conversationMessage.create({
@@ -287,7 +327,7 @@ conversationRoutes.post('/:id/conversation/messages', zValidator('param', childI
     select: messageSelect,
   });
   if (!flagged) {
-    try { c.executionCtx.waitUntil(refreshSummary(db, conversation, child.name, provider).catch(() => undefined)); } catch { /* no execution context outside the Worker runtime */ }
+    try { c.executionCtx.waitUntil(refreshSummary(db, conversation, child.name, provider, language).catch(() => undefined)); } catch { /* no execution context outside the Worker runtime */ }
   }
-  return c.json({ messages: [parentMessage, coachMessage].map(present) }, 201);
+  return c.json({ messages: [parentMessage, coachMessage].map(present), language }, 201);
 });

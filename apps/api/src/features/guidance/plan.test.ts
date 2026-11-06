@@ -23,4 +23,20 @@ describe('createDailyGuidance', () => {
     expect(guidance.dailyFocus).toContain('Kai');
     expect(guidance.activity).toContain('choice between two simple activities');
   });
+
+  it('writes the whole plan in Swahili when asked', () => {
+    const guidance = createDailyGuidance({
+      name: 'Amani',
+      age: 7,
+      interests: 'kuchora',
+      challenges: 'kukataa kulala',
+      goals: 'kujiamini shuleni',
+    }, 'sw');
+
+    expect(guidance.dailyFocus).toContain('Leo, saidia Amani');
+    expect(guidance.dailyFocus).toContain('miaka 7');
+    expect(guidance.activity).toContain('kuchora');
+    expect(guidance.conversationStarter).toContain('kukataa kulala');
+    expect(guidance.safetyNote).toContain('Weka mpango huu');
+  });
 });

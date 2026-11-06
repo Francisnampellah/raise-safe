@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Image, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { c, F, shadow } from '../theme';
+import { useT } from '../i18n';
 import { Avatar, CheckIcon, ChevronDown, ChevronLeft, PlusIcon, TabIcon } from './art';
 
 export type AppTab = 'today' | 'reflect' | 'you';
@@ -88,17 +89,20 @@ export function OptionPill({ label, selected, onPress, height = 44, fontSize = 1
 
 /* ---------- Top bar ---------- */
 export function HelpPill({ onPress }: { onPress: () => void }) {
+  const tr = useT();
+  const label = tr('common.helpNow');
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Help now" onPress={onPress} style={[s.topPill, { gap: 6, paddingHorizontal: 16 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[s.topPill, { gap: 6, paddingHorizontal: 16 }]}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
-      <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>Help now</Text>
+      <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>{label}</Text>
     </Pressable>
   );
 }
 
 export function ChildChip({ name, onPress }: { name: string; onPress: () => void }) {
+  const tr = useT();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Switch child, ${name} selected`} onPress={onPress} style={[s.topPill, { gap: 8, paddingLeft: 4, paddingRight: 14 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr('child.switch', { name })} onPress={onPress} style={[s.topPill, { gap: 8, paddingLeft: 4, paddingRight: 14 }]}>
       <Avatar size={36} />
       <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy }}>{name}</Text>
       <ChevronDown />
@@ -116,25 +120,28 @@ export function BackChip({ label, onPress }: { label: string; onPress: () => voi
 }
 
 export function AddChildChip({ onPress }: { onPress: () => void }) {
+  const tr = useT();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[s.topPill, { gap: 6, paddingLeft: 12, paddingRight: 16 }]}>
       <PlusIcon />
-      <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.blue }}>Add child</Text>
+      <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.blue }}>{tr('common.addChild')}</Text>
     </Pressable>
   );
 }
 
 /** Opens the Coach chat from any screen. Highlighted while Coach is open. */
 export function CoachButton({ onPress }: { onPress: () => void }) {
+  const tr = useT();
+  const label = tr('common.coach');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Coach"
+      accessibilityLabel={label}
       onPress={onPress}
       style={[s.topPill, { gap: 8, paddingHorizontal: 16 }]}
     >
       <TabIcon name="coach" color={c.navy} active={false} />
-      <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>Coach</Text>
+      <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{label}</Text>
     </Pressable>
   );
 }
@@ -169,13 +176,14 @@ export function SegTabs<T extends string>({ options, value, onChange }: { option
 
 /* ---------- Bottom tab bar ---------- */
 // Coach is reached from the top bar, so it has no tab; none is highlighted while it is open.
-const tabs: { id: AppTab; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'reflect', label: 'Reflect' },
-  { id: 'you', label: 'You' },
+const tabs: { id: AppTab; key: 'tab.today' | 'tab.reflect' | 'tab.you' }[] = [
+  { id: 'today', key: 'tab.today' },
+  { id: 'reflect', key: 'tab.reflect' },
+  { id: 'you', key: 'tab.you' },
 ];
 
 export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) => void }) {
+  const tr = useT();
   const { bottom } = useSafeAreaInsets();
   // Docked flush to the screen edges; the bar's own background fills the bottom safe area.
   return (
@@ -186,7 +194,7 @@ export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) =
         return (
           <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(t.id)} style={{ flex: 1, minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? c.yellow : 'transparent' }}>
             <TabIcon name={t.id} color={color} active={on} />
-            <Text style={{ fontFamily: on ? F.fig7 : F.fig6, fontSize: 12, color }}>{t.label}</Text>
+            <Text style={{ fontFamily: on ? F.fig7 : F.fig6, fontSize: 12, color }}>{tr(t.key)}</Text>
           </Pressable>
         );
       })}
@@ -196,10 +204,11 @@ export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) =
 
 /* ---------- Bottom sheet ---------- */
 export function Sheet({ visible, onClose, children, label, alert }: { visible: boolean; onClose: () => void; children: ReactNode; label: string; alert?: boolean }) {
+  const tr = useT();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: c.overlay }}>
-        <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
+        <Pressable accessibilityLabel={tr('common.close')} accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
         <View accessibilityLabel={label} accessibilityViewIsModal accessibilityRole={alert ? 'alert' : undefined} style={{ backgroundColor: c.cream, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 12, paddingBottom: 32, gap: 16 }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 999, backgroundColor: c.handle }} />
           {children}
@@ -234,20 +243,22 @@ export function Toast({ message, onDone, bottom = 100 }: { message: string; onDo
 
 /* ---------- Banners and states ---------- */
 export function ErrorBanner({ title, message, onRetry }: { title: string; message?: string; onRetry?: () => void }) {
+  const tr = useT();
   return (
     <View accessibilityRole="alert" style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 24, backgroundColor: c.dangerBg }}>
       <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.redText }}>
         <Text style={{ fontFamily: F.fig7 }}>{title}</Text>
         {message ? ` ${message}` : ''}
       </Text>
-      {onRetry ? <PillButton label="Try again" kind="white" height={44} fontSize={16} align="flex-start" px={18} onPress={onRetry} style={{ shadowOpacity: 0, elevation: 0 }} /> : null}
+      {onRetry ? <PillButton label={tr('common.tryAgain')} kind="white" height={44} fontSize={16} align="flex-start" px={18} onPress={onRetry} style={{ shadowOpacity: 0, elevation: 0 }} /> : null}
     </View>
   );
 }
 
 export function LoadingDots({ label }: { label?: string }) {
+  const tr = useT();
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={label ?? 'Loading'} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View accessibilityRole="progressbar" accessibilityLabel={label ?? tr('common.loading')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <View style={dot(c.blue)} />
         <View style={dot(c.hill)} />
@@ -270,10 +281,11 @@ export function SkeletonCard({ accent, short }: { accent: string; short: number 
 
 /* ---------- Form fields ---------- */
 export function FieldLabel({ children, optional, nativeID }: { children: ReactNode; optional?: boolean; nativeID?: string }) {
+  const tr = useT();
   return (
     <Text nativeID={nativeID} style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>
       {children}
-      {optional ? <Text style={{ fontFamily: F.fig5, color: c.gray }}> (optional)</Text> : null}
+      {optional ? <Text style={{ fontFamily: F.fig5, color: c.gray }}> ({tr('common.optional')})</Text> : null}
     </Text>
   );
 }

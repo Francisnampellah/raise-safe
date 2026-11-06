@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { developmentalStage, stageChange } from '../development/stage';
 import { trendOf } from '../behavior/service';
 import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
-import { coachResponder, summarizeConversation, turnGuidance, focusGuidance, resolveFocus, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
+import { coachResponder, trimReply, summarizeConversation, turnGuidance, focusGuidance, resolveFocus, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
 
 const context = {
   name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
@@ -36,6 +36,29 @@ describe('coachResponder', () => {
     expect(reply.content).toBe('That sounds tiring. What does Amani do when the lights go out?');
     expect(reply.content).not.toContain('not diagnosis');
     expect(reply.why).toContain('sent to the AI model');
+  });
+
+  it('asks the model to answer in Swahili and shows the stage in Swahili', async () => {
+    let system = '';
+    const provider: ChatModelProvider = { async generate(value) { system = value.system; return { text: 'Pole kwa hilo.' }; } };
+    await coachResponder.reply('Mtoto wangu analia kila usiku', { ...context, language: 'sw' }, provider);
+
+    expect(system).toContain('Write your whole reply in Swahili');
+    expect(system).toContain("Amani's developmental stage: Mtoto wa shule ya msingi");
+  });
+
+  it('cuts an overlong reply at a sentence boundary so it stays brief', async () => {
+    const long = 'Bedtime can feel like a battle when everyone is tired. At seven, children often test limits as a way to feel in control, so a warning before the transition can help. You could also let him choose one small part of the routine, like which book to read or which pyjamas to wear, and then praise the effort rather than the result.';
+    const provider: ChatModelProvider = { async generate() { return { text: long }; } };
+    const reply = await coachResponder.reply('Bedtime is awful', context, provider);
+
+    expect(reply.content.split(/\s+/).length).toBeLessThanOrEqual(60);
+    expect(reply.content).toContain('Bedtime can feel like a battle');
+    expect(reply.content).not.toContain('pyjamas');
+  });
+
+  it('leaves a short reply untouched', () => {
+    expect(trimReply('  That sounds exhausting.  ')).toBe('That sounds exhausting.');
   });
 
   it('falls back to honest simple guidance when the model fails', async () => {
@@ -217,6 +240,8 @@ describe('coachResponder', () => {
       expect(stageChange(5, 6)?.label).toBe('Early school age');
       expect(stageChange(6, 7)).toBeNull();
       expect(stageChange(null, 7)).toBeNull();
+      expect(developmentalStage(2, 'sw')?.label).toBe('Mtoto mdogo');
+      expect(stageChange(5, 6, 'sw')?.label).toBe('Mtoto wa shule ya msingi');
     });
 
     it('works out whether a behaviour is getting better or worse', () => {
@@ -319,6 +344,25 @@ describe('coachResponder', () => {
       const provider: ChatModelProvider = { async generate(value) { prompt = value.prompt; return { text: 'notes' }; } };
       await summarizeConversation(provider, null, [{ role: 'parent', content: 'Zuri hit Amani' }], 'Amani Joseph', ['Amani Joseph', 'Zuri Joseph']);
       expect(prompt).toContain('All the parent\'s children: Amani, Zuri');
+    });
+
+    it('tells the screener which child the conversation is about, with genders and saved facts', async () => {
+      let prompt = '';
+      const provider: ChatModelProvider = { async generate(value) { prompt = value.prompt; return { text: '{}' }; } };
+      await screenMessage(provider, 'she is also scared of the dark', {
+        recent: ['Parent: Joavany is scared of dogs', 'Coach: How is Joavany doing?'],
+        children: ['Jojo', 'Juanfrancis', 'Joavany'],
+        activeChild: 'Juanfrancis',
+        focus: 'Joavany',
+        profiles: [{ name: 'Jojo', age: 13, gender: 'girl' }, { name: 'Juanfrancis', age: 16, gender: 'boy' }, { name: 'Joavany', age: 3, gender: 'girl' }],
+        memories: { Joavany: ['scared of dogs'] },
+      });
+      expect(prompt).toContain('Joavany (girl, age 3)');
+      expect(prompt).toContain('This chat is for: Juanfrancis');
+      expect(prompt).toContain('The conversation is currently about: Joavany');
+      expect(prompt).toContain('Parent: Joavany is scared of dogs');
+      expect(prompt).toContain('- scared of dogs');
+      expect(prompt).not.toContain('Recent messages from the parent');
     });
 
     it('matches children by first name and refuses ambiguous names', () => {

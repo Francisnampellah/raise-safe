@@ -4,13 +4,20 @@ import { MoonHeroArt, ProgressEmptyArt, SproutArt } from '../components/art';
 import { WeeklyChart, type WeekBucket } from '../components/WeeklyChart';
 import { ErrorBanner, KeyboardView, LoadingDots, OptionPill, PillButton, SegTabs } from '../components/ui';
 import { c, F, shadow, type as t } from '../theme';
+import { formatShortDate, WEEKDAY_LONG, WEEKDAY_SHORT, type TranslationKey } from '../i18n';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
-const HOURS = [{ label: '8 AM', hour: 8 }, { label: '1 PM', hour: 13 }, { label: '6 PM', hour: 18 }];
-const hourLabel = (hour: number) => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}`;
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+type Tr = (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+const HOURS: { key: TranslationKey; hour: number }[] = [
+  { key: 'time.8am', hour: 8 },
+  { key: 'time.1pm', hour: 13 },
+  { key: 'time.6pm', hour: 18 },
+];
+const hourLabel = (hour: number, tr: Tr) => {
+  const known = HOURS.find((h) => h.hour === hour);
+  return known ? tr(known.key) : `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'AM' : 'PM'}`;
+};
 
 function Switch({ on, onChange, labelledBy, disabled }: { on: boolean; onChange: () => void; labelledBy: string; disabled?: boolean }) {
   return (
@@ -57,6 +64,7 @@ function Area({ label, size, rows, value, onChange, placeholder }: { label: stri
 }
 
 function CheckIn({ s }: { s: RaiseSafe }) {
+  const tr = s.tr;
   const step = s.reflectStep;
   const rem = s.reminder;
   const on = !!rem?.enabled;
@@ -66,34 +74,34 @@ function CheckIn({ s }: { s: RaiseSafe }) {
         {step === 1 ? (
           <View style={{ minHeight: 150, gap: 6, padding: 22, borderRadius: 32, backgroundColor: c.navy, overflow: 'hidden' }}>
             <MoonHeroArt />
-            <Text style={[t.eyebrow, { color: c.yellowSoft }]}>This week</Text>
-            <Text accessibilityRole="header" style={{ maxWidth: 220, fontFamily: F.fre6, fontSize: 28, lineHeight: 31.4, color: c.white }}>Take a quiet minute to look back.</Text>
+            <Text style={[t.eyebrow, { color: c.yellowSoft }]}>{tr('reflect.week')}</Text>
+            <Text accessibilityRole="header" style={{ maxWidth: 220, fontFamily: F.fre6, fontSize: 28, lineHeight: 31.4, color: c.white }}>{tr('reflect.hero')}</Text>
           </View>
         ) : null}
 
         <View style={[{ gap: 14, padding: on ? 18 : 16, paddingHorizontal: 18, borderRadius: on ? 26 : 24, backgroundColor: c.white }, shadow.card]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text nativeID="reminder-label" style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy }}>Weekly email reminder</Text>
+              <Text nativeID="reminder-label" style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy }}>{tr('reflect.reminder')}</Text>
               <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>
-                {on && rem ? `${WEEKDAYS[rem.weekday]} at ${hourLabel(rem.hour)} · saves automatically` : 'Off — a gentle nudge, if you’d like one'}
+                {on && rem ? tr('reflect.reminderOn', { day: WEEKDAY_LONG[s.language][rem.weekday]!, time: hourLabel(rem.hour, tr) }) : tr('reflect.reminderOff')}
               </Text>
             </View>
-            {rem ? <Switch on={on} labelledBy="reminder-label" disabled={s.reminderSaving} onChange={() => void s.saveReminder({ ...rem, enabled: !rem.enabled })} /> : <LoadingDots label="Loading reminder" />}
+            {rem ? <Switch on={on} labelledBy="reminder-label" disabled={s.reminderSaving} onChange={() => void s.saveReminder({ ...rem, enabled: !rem.enabled })} /> : <LoadingDots label={tr('reflect.loadingReminder')} />}
           </View>
           {on && rem ? (
             <>
-              <View accessibilityLabel="Day" style={{ flexDirection: 'row', gap: 4 }}>
-                {DAYS.map((day, index) => (
+              <View accessibilityLabel={tr('reflect.day')} style={{ flexDirection: 'row', gap: 4 }}>
+                {WEEKDAY_SHORT[s.language].map((day, index) => (
                   <View key={day} style={{ flex: 1 }}>
                     <OptionPill label={day} selected={rem.weekday === index} fontSize={13} px={0} disabled={s.reminderSaving} onPress={() => void s.saveReminder({ ...rem, weekday: index })} />
                   </View>
                 ))}
               </View>
-              <View accessibilityLabel="Time" style={{ flexDirection: 'row', gap: 8 }}>
-                {HOURS.map(({ label, hour }) => (
+              <View accessibilityLabel={tr('reflect.time')} style={{ flexDirection: 'row', gap: 8 }}>
+                {HOURS.map(({ key, hour }) => (
                   <View key={hour} style={{ flex: 1 }}>
-                    <OptionPill label={label} selected={rem.hour === hour} disabled={s.reminderSaving} onPress={() => void s.saveReminder({ ...rem, hour })} />
+                    <OptionPill label={tr(key)} selected={rem.hour === hour} disabled={s.reminderSaving} onPress={() => void s.saveReminder({ ...rem, hour })} />
                   </View>
                 ))}
               </View>
@@ -103,24 +111,24 @@ function CheckIn({ s }: { s: RaiseSafe }) {
 
         <View style={{ gap: 14, padding: 20, borderRadius: 28, backgroundColor: c.sky }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.blueDark }}>Step {step} of 3</Text>
+            <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.blueDark }}>{tr('reflect.step', { step })}</Text>
             <StepDots step={step} />
           </View>
-          {step === 1 ? <Area label="What went well?" size={24} rows={4} value={s.wins} onChange={s.setWins} placeholder="A moment, big or small, from this week" /> : null}
+          {step === 1 ? <Area label={tr('reflect.wentWell')} size={24} rows={4} value={s.wins} onChange={s.setWins} placeholder={tr('reflect.wentWellPlaceholder')} /> : null}
           {step === 2 ? (
             <>
-              <Area label="What felt hard?" size={24} rows={3} value={s.challenge} onChange={s.setChallenge} />
-              <Area label="One small next step" size={20} rows={2} value={s.nextStep} onChange={s.setNextStep} />
+              <Area label={tr('reflect.hard')} size={24} rows={3} value={s.challenge} onChange={s.setChallenge} />
+              <Area label={tr('reflect.next')} size={20} rows={2} value={s.nextStep} onChange={s.setNextStep} />
             </>
           ) : null}
           {step === 3 ? (
             <>
-              <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 24, color: c.navy }}>Ready to save?</Text>
+              <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 24, color: c.navy }}>{tr('reflect.ready')}</Text>
               <View style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 20, backgroundColor: c.white }}>
-                {[['Went well', s.wins], ['Felt hard', s.challenge], ['Next small step', s.nextStep]].map(([label, value]) => (
+                {([[tr('reflect.wentWellShort'), s.wins], [tr('reflect.hardShort'), s.challenge], [tr('reflect.nextShort'), s.nextStep]] as const).map(([label, value]) => (
                   <Text key={label} style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 21.75, color: c.navy }}>
                     <Text style={{ fontFamily: F.fig7 }}>{label} · </Text>
-                    {value.trim() || 'Nothing added'}
+                    {value.trim() || tr('reflect.nothing')}
                   </Text>
                 ))}
               </View>
@@ -128,26 +136,26 @@ function CheckIn({ s }: { s: RaiseSafe }) {
           ) : null}
           {s.reflectError ? <Text accessibilityRole="alert" style={{ fontFamily: F.fig6, fontSize: 14, color: c.red }}>{s.reflectError}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {step > 1 ? <PillButton label="Back" kind="white" flex={1} fontSize={16} style={{ shadowOpacity: 0, elevation: 0 }} onPress={() => s.setReflectStep(step - 1)} /> : null}
+            {step > 1 ? <PillButton label={tr('common.back')} kind="white" flex={1} fontSize={16} style={{ shadowOpacity: 0, elevation: 0 }} onPress={() => s.setReflectStep(step - 1)} /> : null}
             {step < 3 ? (
-              <PillButton label="Continue" flex={step > 1 ? 2 : 1} onPress={() => s.setReflectStep(step + 1)} />
+              <PillButton label={tr('reflect.continue')} flex={step > 1 ? 2 : 1} onPress={() => s.setReflectStep(step + 1)} />
             ) : (
-              <PillButton label={s.reflectSaving ? 'Saving…' : 'Save reflection'} flex={2} kind={s.reflectSaving ? 'busy' : 'primary'} disabled={s.reflectSaving} onPress={s.saveReflection} />
+              <PillButton label={s.reflectSaving ? tr('common.saving') : tr('reflect.save')} flex={2} kind={s.reflectSaving ? 'busy' : 'primary'} disabled={s.reflectSaving} onPress={s.saveReflection} />
             )}
           </View>
         </View>
 
-        <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 14, lineHeight: 21, color: c.gray }}>Reflections stay private to you. Nothing here is a score or diagnosis.</Text>
+        <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 14, lineHeight: 21, color: c.gray }}>{tr('reflect.private')}</Text>
 
         {s.checkIns.length ? (
           <>
-            <Text style={{ paddingTop: 6, paddingHorizontal: 8, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Earlier weeks</Text>
+            <Text style={{ paddingTop: 6, paddingHorizontal: 8, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.earlier')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {s.checkIns.map((item, index) => (
                 <View key={item.id} style={[{ width: '48.4%', gap: 8, padding: 16, borderRadius: 24, backgroundColor: index % 2 === 0 ? c.butter : c.white }, index % 2 === 1 && shadow.card]}>
-                  <Text style={{ fontFamily: F.fig7, fontSize: 14, color: index % 2 === 0 ? c.brown : c.gray }}>Week of {shortDate(item.createdAt)}</Text>
+                  <Text style={{ fontFamily: F.fig7, fontSize: 14, color: index % 2 === 0 ? c.brown : c.gray }}>{tr('reflect.weekOf', { date: formatShortDate(item.createdAt, s.language) })}</Text>
                   {item.wins || item.challenge ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 19.6, color: c.navy }}>{item.wins || item.challenge}</Text> : null}
-                  {item.nextStep ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 19.6, color: c.body }}>Next · {item.nextStep}</Text> : null}
+                  {item.nextStep ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 19.6, color: c.body }}>{tr('reflect.nextDot', { text: item.nextStep })}</Text> : null}
                 </View>
               ))}
             </View>
@@ -159,49 +167,50 @@ function CheckIn({ s }: { s: RaiseSafe }) {
 }
 
 const statusStyle = {
-  emerging: { label: 'Emerging', bg: c.butter },
-  ongoing: { label: 'Ongoing', bg: c.sky },
-  improving: { label: 'Improving', bg: c.hill },
-  resolved: { label: 'Resolved', bg: c.track },
+  emerging: { key: 'reflect.status.emerging' as TranslationKey, bg: c.butter },
+  ongoing: { key: 'reflect.status.ongoing' as TranslationKey, bg: c.sky },
+  improving: { key: 'reflect.status.improving' as TranslationKey, bg: c.hill },
+  resolved: { key: 'reflect.status.resolved' as TranslationKey, bg: c.track },
 } as const;
-const trendText = { better: 'Getting better', worse: 'Needs attention', steady: 'Steady', new: 'Just noticed' } as const;
 
 function StageCard({ s }: { s: RaiseSafe }) {
+  const tr = s.tr;
   const stage = s.development.stage;
   if (!stage || !s.activeChild) return null;
   return (
     <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
-      <Text style={t.eyebrow}>{s.activeChild.name}’s stage · ages {stage.ages}</Text>
+      <Text style={t.eyebrow}>{tr('reflect.stage', { name: s.activeChild.name, ages: stage.ages })}</Text>
       <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{stage.label}</Text>
       <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.navy }}>{stage.summary}</Text>
-      <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray, paddingTop: 4 }}>Common at this stage</Text>
+      <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray, paddingTop: 4 }}>{tr('reflect.common')}</Text>
       {stage.typical.slice(0, 4).map((item) => (
         <Text key={item} style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.navy }}>• {item}</Text>
       ))}
-      <Text style={{ fontFamily: F.fig4, fontSize: 12, color: c.gray, paddingTop: 4 }}>General guide only. Every child grows at their own pace; this is not an assessment.</Text>
+      <Text style={{ fontFamily: F.fig4, fontSize: 12, color: c.gray, paddingTop: 4 }}>{tr('reflect.stageNote')}</Text>
     </View>
   );
 }
 
 function BehaviorsCard({ s }: { s: RaiseSafe }) {
+  const tr = s.tr;
   const behaviors = s.development.behaviors;
   if (!behaviors.length) return null;
   return (
     <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
-      <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Behaviours we’re tracking</Text>
-      <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>Picked up from your chats. Remove anything that isn’t right.</Text>
+      <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.behaviors')}</Text>
+      <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr('reflect.behaviorsSub')}</Text>
       {behaviors.map((behavior) => {
         const look = statusStyle[behavior.status];
         return (
           <View key={behavior.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy, textTransform: 'capitalize' }}>{behavior.label}</Text>
-              <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{trendText[behavior.trend]} · since {shortDate(behavior.firstSeenAt)}</Text>
+              <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr(`reflect.trend.${behavior.trend}` as TranslationKey)} · {tr('reflect.since', { date: formatShortDate(behavior.firstSeenAt, s.language) })}</Text>
             </View>
             <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: look.bg }}>
-              <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.navy }}>{look.label}</Text>
+              <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.navy }}>{tr(look.key)}</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${behavior.label}`} onPress={() => void s.removeBehavior(behavior.id)} hitSlop={8} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cream }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('reflect.remove', { label: behavior.label })} onPress={() => void s.removeBehavior(behavior.id)} hitSlop={8} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cream }}>
               <Text style={{ fontFamily: F.fig7, fontSize: 16, color: c.gray }}>×</Text>
             </Pressable>
           </View>
@@ -212,6 +221,7 @@ function BehaviorsCard({ s }: { s: RaiseSafe }) {
 }
 
 function Progress({ s }: { s: RaiseSafe }) {
+  const tr = s.tr;
   const child = s.activeChild;
   const p = s.progress;
   const hasData = !!p && p.activityUpdates + p.weeklyCheckIns + p.savedMemories + s.development.behaviors.length > 0;
@@ -221,27 +231,27 @@ function Progress({ s }: { s: RaiseSafe }) {
     return (
       <View style={{ alignItems: 'center', gap: 14, paddingTop: 44, paddingHorizontal: 32 }}>
         <ProgressEmptyArt />
-        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>Add a child first</Text>
-        <PillButton label="Add a child" align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
+        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('reflect.addChildFirst')}</Text>
+        <PillButton label={tr('common.addChild')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
       </View>
     );
   }
 
   if (s.progressError) {
-    return <View style={{ padding: 16 }}><ErrorBanner title="We couldn’t load progress." message={s.progressError} onRetry={() => s.token && void s.loadProgress(child.id, s.token)} /></View>;
+    return <View style={{ padding: 16 }}><ErrorBanner title={tr('reflect.progressFail')} message={s.progressError} onRetry={() => s.token && void s.loadProgress(child.id, s.token)} /></View>;
   }
 
   if (s.progressLoading && !p) {
-    return <View style={{ padding: 24 }}><LoadingDots label="Loading progress" /></View>;
+    return <View style={{ padding: 24 }}><LoadingDots label={tr('reflect.loadingProgress')} /></View>;
   }
 
   if (!hasData) {
     return (
       <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 14, paddingTop: 44, paddingHorizontal: 32 }}>
         <ProgressEmptyArt />
-        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>Little things grow over time</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.gray, textAlign: 'center' }}>Save a weekly check-in to begin noticing patterns. This is a private summary — never a score or diagnosis.</Text>
-        <PillButton label="Start a check-in" align="stretch" style={{ alignSelf: 'stretch', marginTop: 6 }} onPress={() => s.setReflectView('checkin')} />
+        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('reflect.grow')}</Text>
+        <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.gray, textAlign: 'center' }}>{tr('reflect.growSub')}</Text>
+        <PillButton label={tr('reflect.startCheckin')} align="stretch" style={{ alignSelf: 'stretch', marginTop: 6 }} onPress={() => s.setReflectView('checkin')} />
       </ScrollView>
     );
   }
@@ -252,8 +262,13 @@ function Progress({ s }: { s: RaiseSafe }) {
     const checks = s.checkIns.filter((x) => weekOf(x.createdAt) === index).length;
     const acts = s.feedback.filter((x) => weekOf(x.createdAt) === index).length;
     const mems = s.memories.filter((x) => weekOf(x.createdAt) === index).length;
-    const parts = [checks ? 'Check-in saved' : '', acts ? `${acts} ${acts === 1 ? 'activity' : 'activities'} tried` : '', mems ? `${mems} ${mems === 1 ? 'memory' : 'memories'} saved` : ''].filter(Boolean);
-    return { title: ['This week', 'Last week', '2 weeks ago'][index], detail: parts.join(' · ') || 'A quiet week — that’s okay', active: parts.length > 0, index };
+    const parts = [
+      checks ? tr('reflect.checkinSaved') : '',
+      acts ? tr(acts === 1 ? 'reflect.activityOne' : 'reflect.activityMany', { n: acts }) : '',
+      mems ? tr(mems === 1 ? 'reflect.memoryOne' : 'reflect.memoryMany', { n: mems }) : '',
+    ].filter(Boolean);
+    const weekTitles: TranslationKey[] = ['reflect.thisWeek', 'reflect.lastWeek', 'reflect.twoWeeks'];
+    return { title: tr(weekTitles[index]!), detail: parts.join(' · ') || tr('reflect.quietWeek'), active: parts.length > 0, index };
   });
   // Eight rolling weeks, oldest first; the last bucket is the past seven days.
   const WEEKS_SHOWN = 8;
@@ -269,24 +284,24 @@ function Progress({ s }: { s: RaiseSafe }) {
   });
   const anyRecent = buckets.some((bucket) => bucket.activities + bucket.checkIns + bucket.memories > 0);
   const tiles = [
-    { n: p.activityUpdates, label: 'activities tried', bg: c.butter },
-    { n: p.helpfulActivities, label: 'marked helpful', bg: c.sky },
-    { n: p.weeklyCheckIns, label: 'weekly check-ins', bg: c.white },
-    { n: p.savedMemories, label: 'things remembered', bg: c.white },
+    { n: p.activityUpdates, label: tr('reflect.tileActivities'), bg: c.butter },
+    { n: p.helpfulActivities, label: tr('reflect.tileHelpful'), bg: c.sky },
+    { n: p.weeklyCheckIns, label: tr('reflect.tileCheckins'), bg: c.white },
+    { n: p.savedMemories, label: tr('reflect.tileMemories'), bg: c.white },
   ];
 
   return (
     <ScrollView contentContainerStyle={{ gap: 12, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 16 }}>
       <View style={{ gap: 6, padding: 22, borderRadius: 32, backgroundColor: c.blue, overflow: 'hidden' }}>
         <SproutArt />
-        <Text style={[t.eyebrow, { color: c.yellowSoft }]}>{child.name}’s month</Text>
-        <Text accessibilityRole="header" style={{ maxWidth: 230, fontFamily: F.fre6, fontSize: 26, lineHeight: 29.9, color: c.white }}>A private look at what you’ve noticed.</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.skyPale }}>Not a score or diagnosis.</Text>
+        <Text style={[t.eyebrow, { color: c.yellowSoft }]}>{tr('reflect.month', { name: child.name })}</Text>
+        <Text accessibilityRole="header" style={{ maxWidth: 230, fontFamily: F.fre6, fontSize: 26, lineHeight: 29.9, color: c.white }}>{tr('reflect.progressHero')}</Text>
+        <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.skyPale }}>{tr('reflect.notScore')}</Text>
       </View>
       {anyRecent ? (
         <View style={[{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
-          <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Your last 8 weeks</Text>
-          <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray, paddingBottom: 6 }}>Activities tried, check-ins and memories saved each week.</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.last8')}</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray, paddingBottom: 6 }}>{tr('reflect.last8Sub')}</Text>
           <WeeklyChart weeks={buckets} />
         </View>
       ) : null}
@@ -301,7 +316,7 @@ function Progress({ s }: { s: RaiseSafe }) {
         ))}
       </View>
       <View style={[{ gap: 4, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
-        <Text style={{ paddingBottom: 6, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Week by week</Text>
+        <Text style={{ paddingBottom: 6, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.weekByWeek')}</Text>
         {weeks.map((w) => (
           <View key={w.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}>
             <View accessibilityElementsHidden style={[{ width: 14, height: 14, borderRadius: 7 }, w.active ? { backgroundColor: w.index === 0 ? c.yellow : c.hill } : { borderWidth: 2, borderColor: c.handle }]} />
@@ -314,8 +329,8 @@ function Progress({ s }: { s: RaiseSafe }) {
       </View>
       {p.latestCheckIn ? (
         <View style={{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.sky }}>
-          <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>Latest reflection</Text>
-          {([['Win', p.latestCheckIn.wins], ['Challenge', p.latestCheckIn.challenge], ['Next step', p.latestCheckIn.nextStep]] as const).filter(([, v]) => v).map(([label, value]) => (
+          <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.latest')}</Text>
+          {([[tr('reflect.win'), p.latestCheckIn.wins], [tr('reflect.challenge'), p.latestCheckIn.challenge], [tr('reflect.nextStep'), p.latestCheckIn.nextStep]] as const).filter(([, v]) => v).map(([label, value]) => (
             <Text key={label} style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 21.75, color: c.navy }}>
               <Text style={{ fontFamily: F.fig7 }}>{label} · </Text>
               {value}
@@ -330,7 +345,7 @@ function Progress({ s }: { s: RaiseSafe }) {
 export function ReflectScreen({ s }: { s: RaiseSafe }) {
   return (
     <View style={{ flex: 1 }}>
-      <SegTabs options={[{ id: 'checkin', label: 'Check-in' }, { id: 'progress', label: 'Progress' }]} value={s.reflectView} onChange={s.setReflectView} />
+      <SegTabs options={[{ id: 'checkin', label: s.tr('reflect.tabCheckin') }, { id: 'progress', label: s.tr('reflect.tabProgress') }]} value={s.reflectView} onChange={s.setReflectView} />
       {s.reflectView === 'checkin' ? (s.activeChild ? <CheckIn s={s} /> : <Progress s={s} />) : <Progress s={s} />}
     </View>
   );

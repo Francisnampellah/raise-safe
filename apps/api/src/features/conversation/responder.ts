@@ -1,6 +1,7 @@
 import { createDailyGuidance, type DailyGuidance, type GuidanceProfile } from '../guidance/plan';
 import type { ChildProgress } from '../children/service';
 import { developmentalStage } from '../development/stage';
+import { languageName, type Language } from '../../lib/language';
 
 export const DEFAULT_AI_PROVIDER = 'cloudflare-workers-ai';
 export const DEFAULT_AI_MODEL = '@cf/meta/llama-3.2-1b-instruct';
@@ -24,6 +25,8 @@ export type CoachingContext = GuidanceProfile & {
   summary?: string | null;
   /** The latest plan the coach gave, and whether the parent has said how it went. */
   lastPlan?: { activity: string; daysAgo: number; rated: boolean } | null;
+  /** The language of the parent's latest message; replies and fixed copy follow it. */
+  language?: Language;
 };
 
 export type ChatAttachment =
@@ -92,16 +95,19 @@ const categoryLabel: Record<string, string> = { preference: 'preference', streng
 
 const PRONOUNS: Record<string, string> = { girl: 'she/her', boy: 'he/him', non_binary: 'they/them' };
 
-const SYSTEM_PROMPT = `You are Raise Safe, a warm, experienced parenting coach chatting one-to-one with a parent. Write the way a thoughtful friend who happens to know child development would text: natural, specific and kind.
+const SYSTEM_PROMPT = `You are Raise Safe, a warm, experienced parenting coach chatting one-to-one with a parent. Write the way a thoughtful friend who happens to know child development would text: natural, brief and kind, never like an assistant writing content.
 
 How to reply
-- Respond to what the parent just said. Pick up their actual words, details and feelings before offering anything. Never give a generic tip that could answer any message.
-- If they are venting, worried or sharing a win, acknowledge that first. Offer an idea only when it helps or they ask for one.
-- Keep it short, like a text message: usually 1 to 3 sentences and under 50 words. Never more than 70 words. Plain conversational prose. No headings, bullet points, bold text, numbered lists or emojis.
-- Offer at most one small, concrete idea that fits the child's age and what you know about them. Ask a question only when it has a purpose: to learn one specific thing you need in order to help, or to follow up on something they told you. Never ask just to keep the chat going, and many replies should end with no question at all.
-- Use the child's first name naturally, and the pronouns listed for them (if none are listed, use their name or "they"). Bring in their interests, saved memories or recent activity feedback only when they genuinely fit, and never recite them.
-- Remember the conversation so far. Do not repeat advice or questions you already gave; build on what was said.
-- Match their energy: light and brief when they are, slower and gentler when they are struggling.
+- Reply to what the parent just said, like a friend texting back. Most replies are one or two sentences and under 35 words; never more than 60 words. Plain conversational prose. No headings, bullet points, bold text, numbered lists or emojis.
+- Usually just react: acknowledge the feeling, answer what they asked, or share one small thought. Most replies need no advice and no question. Offer an idea only when they ask for one or clearly need it.
+- Keep it warm and specific, never bare: a short exclamation or generic "well done" is too thin. Mention the detail they actually shared, in their own words.
+- Never slip in a tip, a saved fact, an interest, a progress number or a plan reminder just to show you know it. Use one detail only when this exact reply would be worse without it, and most replies should use none.
+- Do not narrate yourself ("Here's a thought", "One idea is", "Let me know if"). Do not summarise their message back to them. Do not repeat encouragement you have already given.
+- Ask a question only when it has a purpose: to learn one specific thing you need in order to help, or to follow up on something they told you. Never ask just to keep the chat going, and many replies should end with no question at all.
+- Use the child's first name naturally, and the pronouns listed for them (if none are listed, use their name or "they").
+- Remember the conversation so far. Do not repeat advice or questions you already gave; build on what was said. If you have nothing new to add, a short warm reply is enough.
+- Match their energy: light and brief when they are, slower and gentler when they are struggling. If they are venting or sharing a win, let that be the whole reply rather than turning it into a lesson.
+- If they ask something unrelated to parenting, answer it plainly in a line or two and leave it there. Do not steer back to the child or end with a coaching nudge.
 - Vary how you open. Do not start every reply with "I understand" or "It sounds like". Never mention being an AI.
 
 How you coach
@@ -112,7 +118,7 @@ How you coach
 - This chat is mainly about the child named first under "What you know", but the parent may talk about any child listed. Each child has their own age, pronouns, interests, challenges and goals. Before every reply, work out which child the parent's latest message is about (by name, or the chat's child if none is named), then use only that child's facts and pronouns, even if earlier turns were about a different child. When the parent compares or mentions two children, keep each one's details separate. If you are unsure which child they mean, ask briefly. Never claim to know a child who is not listed.
 - Lasting facts, plan outcomes and changes to any child's saved profile (age, gender, interests, challenges, goals) are recorded for you automatically from what the parent says, so never say you will save, log or update anything. If they say something that changes a profile, simply acknowledge it naturally.
 - Use the developmental stage to judge what is typical. When a behaviour is common for the stage, say so reassuringly and give practical help. Only suggest a professional when behaviour seems well outside what is typical for the stage, is getting worse, or has lasted a long time. Do not recite the stage details back.
-- Use the tracked behaviours. Notice and celebrate one that is improving or resolved, do not reopen a resolved one unless the parent does, and when one is getting worse gently ask what has changed.
+- Use the tracked behaviours only when they are relevant to what the parent just said: if one is improving or resolved, a brief acknowledgement is enough, and do not bring up a resolved one unless the parent does.
 - Pay attention to patterns. If a plan or idea from earlier comes up, ask how it went and build on the answer.
 - Know when coaching is not enough. If you hear of persistent or worsening difficulties, loss of skills, harm to the child or others, or parental exhaustion that feels unmanageable, say so kindly and suggest speaking with a paediatrician, school counsellor or qualified professional. Do this briefly, without alarm.
 
@@ -129,13 +135,13 @@ Boundaries
 type Subject = { name: string; age: number | null; gender?: string | null; interests: string | null; challenges: string | null; goals: string | null };
 
 /** One child's facts as a block of their own, with the name on every line so nothing drifts to another child. */
-function subjectBlock(subject: Subject, facts: [string, string][], focused: boolean): string {
+function subjectBlock(subject: Subject, facts: [string, string][], focused: boolean, language: Language): string {
   const name = firstName(subject.name);
   const pronouns = PRONOUNS[subject.gender ?? ''];
   const lines = [`${focused ? 'THE CHILD THIS MESSAGE IS ABOUT' : 'Another child, not the subject of this message'}: ${name}${subject.age !== null ? `, age ${subject.age}` : ''}${pronouns ? `, pronouns ${pronouns}` : ''}`];
   const limit = focused ? 300 : 100;
   const add = (label: string, value: string) => { if (value) lines.push(`${name}'s ${label}: ${value}`); };
-  const stage = focused ? developmentalStage(subject.age) : null;
+  const stage = focused ? developmentalStage(subject.age, language) : null;
   if (stage) add('developmental stage', `${stage.label} (ages ${stage.ages}). ${stage.summary} Common at this stage: ${stage.typical.join('; ')}. What tends to help: ${stage.helps.join('; ')}.`);
   add('interests', clean(subject.interests, limit));
   add('difficulties', clean(subject.challenges, limit));
@@ -145,6 +151,7 @@ function subjectBlock(subject: Subject, facts: [string, string][], focused: bool
 }
 
 function profileBlock(context: CoachingContext, focus: string[] = [firstName(context.name)]): string {
+  const language = context.language ?? 'en';
   const chat = firstName(context.name);
   const chatFacts: [string, string][] = [];
   if (context.behaviors?.length) chatFacts.push(['tracked behaviours', context.behaviors.slice(0, 8).map((behavior) => `${behavior.label} (${behavior.status}${behavior.trend === 'better' ? ', getting better' : behavior.trend === 'worse' ? ', getting worse' : ''})`).join('; ')]);
@@ -157,10 +164,10 @@ function profileBlock(context: CoachingContext, focus: string[] = [firstName(con
     chatFacts.push(['latest weekly check-in, next step', clean(context.latestCheckIn.nextStep, 200)]);
   }
   const blocks = [
-    { name: chat, text: subjectBlock(context, chatFacts, focus.includes(chat)) },
+    { name: chat, text: subjectBlock(context, chatFacts, focus.includes(chat), language) },
     ...(context.siblings ?? []).slice(0, 6).map((sibling) => ({
       name: firstName(sibling.name),
-      text: subjectBlock(sibling, (sibling.notes ?? []).slice(0, 3).map((note): [string, string] => ['saved note', clean(note, 120)]), focus.includes(firstName(sibling.name))),
+      text: subjectBlock(sibling, (sibling.notes ?? []).slice(0, 3).map((note): [string, string] => ['saved note', clean(note, 120)]), focus.includes(firstName(sibling.name)), language),
     })),
   ];
   // The child the message is about comes first.
@@ -171,7 +178,7 @@ function profileBlock(context: CoachingContext, focus: string[] = [firstName(con
     const when = context.lastPlan.daysAgo <= 0 ? 'today' : context.lastPlan.daysAgo === 1 ? 'yesterday' : `${context.lastPlan.daysAgo} days ago`;
     extra.push(`Last plan you gave in this chat (${when}): ${clean(context.lastPlan.activity, 240)}. ${context.lastPlan.rated ? 'The parent has already said how it went.' : 'The parent has not said how it went. Ask about it naturally when it fits, not as your first words every time.'}`);
   }
-  return `What you know about the children (use only when relevant; each block belongs to one child only and facts never transfer between blocks):\n${blocks.map((block) => block.text).join('\n\n')}${extra.length ? `\n\n${extra.join('\n')}` : ''}`;
+  return `What you know about the children (background only; most replies should not mention anything here, each block belongs to one child only and facts never transfer between blocks):\n${blocks.map((block) => block.text).join('\n\n')}${extra.length ? `\n\n${extra.join('\n')}` : ''}`;
 }
 
 /** Turns stored messages into alternating model turns that begin with the parent. */
@@ -221,7 +228,7 @@ async function runTool(call: ToolCall, context: CoachingContext, tools?: CoachTo
       conversationStarter: field(call.args.conversation_starter), reflection: field(call.args.reflection),
     };
     if (!plan.dailyFocus || !plan.activity) return { response: { error: 'daily_focus and activity are required' } };
-    const safetyNote = createDailyGuidance(context).safetyNote;
+    const safetyNote = createDailyGuidance(context, context.language).safetyNote;
     return { response: { status: 'The plan card is now shown to the parent.' }, attachment: { type: 'plan', plan: { ...plan, safetyNote } } };
   }
   if (call.name === 'get_progress' && tools) {
@@ -320,11 +327,19 @@ The parent has not named a child in this message, so they most likely still mean
 The parent has not named a child in this message. Assume ${first} unless it is unclear.`;
 }
 
+/** Pins the reply to the language the parent wrote in, including anything inside a plan card. */
+function languageGuidance(language: Language): string {
+  const name = languageName(language);
+  return `
+
+The parent is writing in ${name}. Write your whole reply in ${name}, and write any plan card fields in ${name} too. If they mix languages, follow the one they use most and keep the tone natural.${language === 'sw' ? ' Use everyday Kenyan or Tanzanian Swahili, not formal or religious phrasing.' : ''}`;
+}
+
 function normalizedRequest(parentMessage: string, context: CoachingContext): NormalizedChatRequest {
   const history = toModelTurns(context.history);
   // The current message is sent as its own turn; if the stored history already ended on a parent turn, merge to keep roles alternating.
   return {
-    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context, resolveFocus(parentMessage, context).names)}${focusGuidance(parentMessage, context)}${turnGuidance(parentMessage, context.history)}`,
+    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context, resolveFocus(parentMessage, context).names)}${focusGuidance(parentMessage, context)}${turnGuidance(parentMessage, context.history)}${languageGuidance(context.language ?? 'en')}`,
     prompt: parentMessage.trim(),
     ...(history.length ? { history } : {}),
     temperature: 0.8,
@@ -349,9 +364,12 @@ function explain(context: CoachingContext): { source: string; why: string } {
 }
 
 function deterministicReply(context: CoachingContext, reason?: string): CoachReply {
-  const guidance = createDailyGuidance(context);
+  const language = context.language ?? 'en';
+  const guidance = createDailyGuidance(context, language);
   return {
-    content: `I couldn’t think this through properly just now, so here’s something simple while that settles: ${guidance.activity}\n\nYou could ask: ${guidance.conversationStarter}\n\nTry me again in a moment and I’ll respond to what you wrote.`,
+    content: language === 'sw'
+      ? `Sikuweza kufikiria hili vizuri sasa hivi, kwa hivyo hapa kuna jambo rahisi kwa muda: ${guidance.activity}\n\nUnaweza kumwuliza: ${guidance.conversationStarter}\n\nNijaribu tena baada ya muda kidogo na nitajibu ulichoandika.`
+      : `I couldn’t think this through properly just now, so here’s something simple while that settles: ${guidance.activity}\n\nYou could ask: ${guidance.conversationStarter}\n\nTry me again in a moment and I’ll respond to what you wrote.`,
     source: reason ? `Simplified guidance (${reason})` : 'Saved child profile and today’s guidance',
     why: 'The AI model was unavailable, so this is a fixed suggestion built from the saved age range, interests, challenge and goal. It is not a reply to your message.',
   };
@@ -462,15 +480,34 @@ export function createConfiguredProvider(configuration: ProviderConfiguration, a
 const SUMMARY_PROMPT = `You keep a coach's private notes about a parent and child. Merge the previous notes with the new conversation into updated notes of at most 120 words. Keep only what a coach would want to remember later: the child's behaviours and what triggers them, what the parent tried and how it went, what worked, the parent's worries and feelings, and any open follow-ups. Write plain sentences, no headings or lists, no advice, and never include anything the parent did not say. When more than one child is listed, name the child each fact is about every time and never use he, she or they in place of a name.`;
 
 /** Folds older turns into the running summary so the coach keeps context beyond the recent messages. */
-export async function summarizeConversation(provider: ChatModelProvider, previous: string | null, turns: ChatTurn[], childName: string, family: string[] = []): Promise<string> {
+export async function summarizeConversation(provider: ChatModelProvider, previous: string | null, turns: ChatTurn[], childName: string, family: string[] = [], language: Language = 'en'): Promise<string> {
   const transcript = turns.map((turn) => `${turn.role === 'parent' ? 'Parent' : 'Coach'}: ${turn.content.replace(STORED_DISCLAIMER, '').trim().slice(0, TURN_CHARACTERS)}`).join('\n');
   const result = await provider.generate({
     system: SUMMARY_PROMPT,
-    prompt: `Child's first name: ${firstName(childName)}${family.length > 1 ? `\nAll the parent's children: ${family.map(firstName).join(', ')}` : ''}\n\nPrevious notes:\n${previous?.trim() || '(none yet)'}\n\nNew conversation:\n${transcript}\n\nUpdated notes:`,
+    prompt: `Child's first name: ${firstName(childName)}${family.length > 1 ? `\nAll the parent's children: ${family.map(firstName).join(', ')}` : ''}\nWrite the notes in ${languageName(language)}.\n\nPrevious notes:\n${previous?.trim() || '(none yet)'}\n\nNew conversation:\n${transcript}\n\nUpdated notes:`,
     temperature: 0.2,
     maxTokens: 300,
   });
   return result.text.trim().slice(0, 1200);
+}
+
+const REPLY_WORD_LIMIT = 60;
+
+/**
+ * The model usually keeps itself short. When it does not, drop whole trailing sentences so a long
+ * answer is never cut mid-thought, while the parent still gets the opening of the reply intact.
+ */
+export function trimReply(text: string): string {
+  const clean = text.trim();
+  if (clean.split(/\s+/).filter(Boolean).length <= REPLY_WORD_LIMIT) return clean;
+  const sentences = clean.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
+  let kept = '';
+  for (const sentence of sentences) {
+    const next = `${kept} ${sentence}`.replace(/\s+/g, ' ').trim();
+    if (kept && next.split(/\s+/).length > REPLY_WORD_LIMIT) break;
+    kept = next;
+  }
+  return kept || clean;
 }
 
 class ConversationalCoachResponder implements CoachResponder {
@@ -486,7 +523,7 @@ class ConversationalCoachResponder implements CoachResponder {
         const result = await provider.generate({ ...base, ...(attempt < MAX_TOOL_ROUNDS ? { tools: TOOLS } : {}), toolRounds: rounds });
         if (!result.toolCalls?.length) {
           if (!result.text) throw new Error('Configured model returned no response');
-          return { content: result.text, ...explain(context), ...(attachments.length ? { attachments } : {}) };
+          return { content: trimReply(result.text), ...explain(context), ...(attachments.length ? { attachments } : {}) };
         }
         const results: ToolRound['results'] = [];
         for (const call of result.toolCalls) {

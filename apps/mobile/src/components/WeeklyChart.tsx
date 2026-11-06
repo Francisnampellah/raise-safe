@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { c, F } from '../theme';
+import { formatShortDate, useLanguage, useT } from '../i18n';
 
 export type WeekBucket = { start: Date; activities: number; checkIns: number; memories: number };
 
@@ -13,8 +14,6 @@ const GAP = 2;
 const RADIUS = 4;
 
 const total = (week: WeekBucket) => week.activities + week.checkIns + week.memories;
-const shortDate = (date: Date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** Clean top value for the axis: even once it is above 4 so the midpoint tick is a whole number. */
 function niceMax(max: number) {
@@ -29,20 +28,13 @@ function columnPath(x: number, width: number, height: number, baseline: number) 
   return `M${x},${baseline} L${x},${top + r} Q${x},${top} ${x + r},${top} L${x + width - r},${top} Q${x + width},${top} ${x + width},${top + r} L${x + width},${baseline} Z`;
 }
 
-function describe(week: WeekBucket, label: string) {
-  const parts = [
-    week.activities ? plural(week.activities, 'activity tried', 'activities tried') : '',
-    week.checkIns ? plural(week.checkIns, 'check-in', 'check-ins') : '',
-    week.memories ? plural(week.memories, 'memory saved', 'memories saved') : '',
-  ].filter(Boolean);
-  return `${label}: ${parts.length ? parts.join(', ') : 'nothing logged'}`;
-}
-
 /**
  * One series of columns, oldest week on the left. The selected week (this week until you tap another)
  * is the accent blue and the rest are a quieter blue, so one week reads as the story.
  */
 export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
+  const tr = useT();
+  const language = useLanguage();
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [asList, setAsList] = useState(false);
@@ -56,20 +48,33 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
   const slot = count ? plotWidth / count : 0;
   const barWidth = Math.min(MAX_BAR, Math.max(slot - GAP * 2, 4));
   const y = (value: number) => (value / top) * PLOT_HEIGHT;
-  const labelFor = (index: number) => (index === current ? 'This week' : `Week of ${shortDate(weeks[index]!.start)}`);
+  const labelFor = (index: number) => (index === current
+    ? tr('reflect.thisWeek')
+    : tr('reflect.weekOf', { date: formatShortDate(weeks[index]!.start, language) }));
+
+  const describe = (week: WeekBucket, label: string) => {
+    const parts = [
+      week.activities ? tr(week.activities === 1 ? 'chart.activityOne' : 'chart.activityMany', { n: week.activities }) : '',
+      week.checkIns ? tr(week.checkIns === 1 ? 'chart.checkinOne' : 'chart.checkinMany', { n: week.checkIns }) : '',
+      week.memories ? tr(week.memories === 1 ? 'chart.memoryOne' : 'chart.memoryMany', { n: week.memories }) : '',
+    ].filter(Boolean);
+    return `${label}: ${parts.length ? parts.join(', ') : tr('chart.nothingLogged')}`;
+  };
 
   const thisWeek = totals[current] ?? 0;
   const lastWeek = totals[current - 1] ?? 0;
   const change = thisWeek - lastWeek;
-  const headline = change === 0 ? 'Same as last week' : `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than last week`;
-  const summary = `Things you did each week over the last ${count} weeks. This week ${thisWeek}. ${headline}.`;
+  const headline = change === 0
+    ? tr('chart.sameAsLast')
+    : tr(change > 0 ? 'chart.moreThanLast' : 'chart.fewerThanLast', { n: Math.abs(change) });
+  const summary = tr('chart.summary', { count, thisWeek, headline });
 
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
         <Text style={{ fontFamily: F.fre6, fontSize: 40, lineHeight: 44, color: c.navy }}>{thisWeek}</Text>
         <View style={{ flexShrink: 1 }}>
-          <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>this week</Text>
+          <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{tr('chart.thisWeek')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{change > 0 ? '▲ ' : change < 0 ? '▼ ' : ''}{headline}</Text>
         </View>
       </View>
@@ -121,7 +126,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
 
               {weeks.map((week, index) => (index === current || (current - index) % 2 === 0 ? (
                 <Text key={`l${week.start.toISOString()}`} numberOfLines={1} style={{ position: 'absolute', left: AXIS_WIDTH + index * slot - 12, width: slot + 24, textAlign: 'center', top: PLOT_HEIGHT + 14 + 6, fontFamily: index === selected ? F.fig7 : F.fig4, fontSize: 11, color: index === selected ? c.navy : c.gray }}>
-                  {index === current ? 'Now' : shortDate(week.start)}
+                  {index === current ? tr('chart.now') : formatShortDate(week.start, language)}
                 </Text>
               ) : null))}
             </View>
@@ -132,7 +137,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekBucket[] }) {
       <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.fig6, fontSize: 14, lineHeight: 20, color: c.navy }}>{describe(weeks[selected]!, labelFor(selected))}</Text>
 
       <Pressable accessibilityRole="button" onPress={() => setAsList((value) => !value)} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>{asList ? 'Show chart' : 'View as list'}</Text>
+        <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>{tr(asList ? 'chart.showChart' : 'chart.viewList')}</Text>
       </Pressable>
     </View>
   );

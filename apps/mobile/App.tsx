@@ -15,23 +15,14 @@ import { TodayScreen } from './src/screens/TodayScreen';
 import { WizardScreen } from './src/screens/WizardScreen';
 import { YouScreen } from './src/screens/YouScreen';
 import { c } from './src/theme';
-import { useRaiseSafe } from './src/state/useRaiseSafe';
+import { LanguageProvider } from './src/i18n';
+import { useRaiseSafe, type RaiseSafe } from './src/state/useRaiseSafe';
 
 // Keep the native splash (the Raise Safe logo on blue) up until fonts are ready, then hand over to the in-app splash.
 void SplashScreenNative.preventAutoHideAsync();
 
-function Root() {
-  const [fontsLoaded, fontError] = useFonts({
-    Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
-    Fredoka_500Medium, Fredoka_600SemiBold,
-  });
-  const s = useRaiseSafe();
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreenNative.hide();
-  }, [fontsLoaded, fontError]);
-
-  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: c.blue }} />;
+function AppFrame({ s }: { s: RaiseSafe }) {
+  const tr = s.tr;
 
   if (s.restoring) {
     return (<><SplashScreen /><StatusBar style="light" /></>);
@@ -47,7 +38,7 @@ function Root() {
 
   const supportOpen = s.tab === 'you' && s.youView === 'support';
   const left = supportOpen
-    ? <BackChip label="You" onPress={() => s.setYouView('profile')} />
+    ? <BackChip label={tr('you.title')} onPress={() => s.setYouView('profile')} />
     : s.activeChild
       ? <ChildChip name={s.activeChild.name} onPress={() => s.setSheet('switcher')} />
       : <AddChildChip onPress={() => s.openWizard('create')} />;
@@ -67,6 +58,26 @@ function Root() {
       {s.coachOpen ? <CoachModal s={s} /> : <Sheets s={s} />}
       <StatusBar style="light" />
     </>
+  );
+}
+
+function Root() {
+  const [fontsLoaded, fontError] = useFonts({
+    Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
+    Fredoka_500Medium, Fredoka_600SemiBold,
+  });
+  const s = useRaiseSafe();
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) SplashScreenNative.hide();
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: c.blue }} />;
+
+  return (
+    <LanguageProvider language={s.language}>
+      <AppFrame s={s} />
+    </LanguageProvider>
   );
 }
 
