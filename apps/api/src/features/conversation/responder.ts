@@ -25,6 +25,8 @@ export type CoachingContext = GuidanceProfile & {
   /** The latest plan the coach gave, and whether the parent has said how it went. */
   /** The coach started the latest message in this chat (a follow-up, the weekly check-in or a topic) and the parent may be answering it. */
   openNudge?: { kind: 'followup' | 'checkin' | 'topic' };
+  /** The message being answered, so a tool can check what the parent actually asked for. */
+  parentMessage?: string;
   /** Milestones near the child's age that the parent has not answered yet, and any worth gently mentioning to a clinic. */
   milestones?: { ask: { key: string; text: string }[]; watch: { key: string; text: string; reason: 'past_typical' | 'lost' }[] };
   /** Reference notes (paraphrased from parenting and child-development sources) that match this message. */
@@ -214,6 +216,7 @@ export function coreToolbox(context: CoachingContext, tools?: CoachTools): Toolb
     declarations: CORE_TOOL_DECLARATIONS,
     async run(call) {
       if (call.name === 'create_plan') {
+        if (!planAllowed(context.parentMessage, context.history)) return { response: { status: 'not_yet', hint: 'The parent has not asked for a plan and has not agreed to one. Do not create a plan. Reply to what they said. If they only said yes or ok to a general invitation, ask one short, open question about what they would like to talk about. Offer a plan only after you understand what is going on.' } };
         const plan = {
           dailyFocus: field(call.args.daily_focus), activity: field(call.args.activity),
           conversationStarter: field(call.args.conversation_starter), reflection: field(call.args.reflection),
@@ -236,6 +239,22 @@ export function coreToolbox(context: CoachingContext, tools?: CoachTools): Toolb
   };
 }
 
+const PLAN_REQUEST = /\b(plan|ideas?|suggest(ion)?s?|activity|activities|what (can|should) i (do|try)|what do i do|how (can|do|should) i|any tips|help me|mpango|wazo|shughuli|nifanye nini|nisaidie|shauri)\b/i;
+const AGREEMENT = /^\s*(yes|yeah|yep|yup|ok|okay|sure|please|go ahead|let'?s do it|why not|do it|ndiyo|ndio|sawa|naam|tafadhali|haya)\b/i;
+
+/**
+ * A plan is built only when the parent asked for one, or said yes to a plan the coach offered. A bare "yeah" to a general
+ * "I'm here if you want to talk" is not a request. This is checked in code, whatever the model decides.
+ */
+export function planAllowed(parentMessage: string | undefined, history: ChatTurn[] = []): boolean {
+  const message = (parentMessage ?? '').trim();
+  if (!message) return true;
+  if (PLAN_REQUEST.test(message)) return true;
+  const lastCoach = [...history].reverse().find((turn) => turn.role === 'coach')?.content ?? '';
+  const offered = /\b(plan|mpango)\b/i.test(lastCoach) && lastCoach.trim().endsWith('?');
+  return offered && AGREEMENT.test(message);
+}
+
 const CLOSING = /\b(thanks|thank you|thx|that helps|that helped|got it|will try|i'll try|makes sense|good idea|sounds good|feel better|much better|bye|goodnight|good night|talk later|that's all|all good|appreciate)\b/i;
 
 /** Per-turn steering so the coach knows where the conversation is, not just what was said. */
@@ -245,7 +264,11 @@ export function turnGuidance(parentMessage: string, history: ChatTurn[] = []): s
   const askedInARow = lastStatement === -1 ? coachTurns.length : lastStatement;
   const lines: string[] = [];
   const words = parentMessage.trim().split(/\s+/).length;
-  if (CLOSING.test(parentMessage) && words <= 25 && !parentMessage.includes('?')) {
+  const lastCoach = coachTurns[coachTurns.length - 1]?.content ?? '';
+  const offered = /(plan|mpango|ideas|idea|wazo)/i.test(lastCoach) && lastCoach.trim().endsWith("?");
+  if (words <= 3 && AGREEMENT.test(parentMessage) && !parentMessage.includes('?') && !offered) {
+    lines.push('The parent only said a short yes or ok. They have not told you anything new. Do not give advice, ideas or a plan. Reply in one short, warm line: either one open question about what is on their mind, or a quiet note that you are here. Do not repeat what you already said.');
+  } else if (CLOSING.test(parentMessage) && words <= 25 && !parentMessage.includes('?')) {
     lines.push('The parent seems to be wrapping up. Close the conversation warmly in one or two sentences, with no question and no new topic.');
   } else if (askedInARow >= 2) {
     lines.push('You have asked questions in your last replies. Do not ask a question this time. Respond to what they said and offer one idea or reassurance.');

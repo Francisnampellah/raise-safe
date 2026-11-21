@@ -24,3 +24,33 @@ describe('writing like a person', () => {
     expect(PERSONA_SECTIONS.TOOLS).toMatch(/Never offer one after a greeting/);
   });
 });
+
+describe('a plan needs a request or a yes to an offer', async () => {
+  const { planAllowed } = await import('../features/conversation/responder');
+  const coach = (content: string) => [{ role: 'coach' as const, content }];
+  it('refuses a plan after a bare yes to a general invitation', () => {
+    expect(planAllowed('Yeah', coach("I'm here when you want to talk about Ivoni or anything else."))).toBe(false);
+    expect(planAllowed('ok', [])).toBe(false);
+    expect(planAllowed('it is the same', coach('How are things?'))).toBe(false);
+  });
+  it('allows one when the parent asks for it', () => {
+    expect(planAllowed('can you give me a plan for bedtime', [])).toBe(true);
+    expect(planAllowed('any ideas?', [])).toBe(true);
+    expect(planAllowed('naomba mpango', [])).toBe(true);
+  });
+  it('allows one when the parent says yes to a plan the coach offered', () => {
+    expect(planAllowed('yes please', coach('Want me to put together a small plan for this?'))).toBe(true);
+    expect(planAllowed('sawa', coach('Ungependa mpango mdogo?'))).toBe(true);
+    expect(planAllowed('yes', coach('Do you want to tell me more?'))).toBe(false);
+  });
+});
+
+describe('a bare yes is not new information', async () => {
+  const { turnGuidance } = await import('../features/conversation/responder');
+  it('keeps the coach from giving advice after a bare yes', () => {
+    expect(turnGuidance('ok', [{ role: 'coach', content: "I'm here when you're ready." }])).toMatch(/Do not give advice, ideas or a plan/);
+  });
+  it('lets a yes to an offered idea through', () => {
+    expect(turnGuidance('yes', [{ role: 'coach', content: 'Would you like a couple of ideas?' }])).not.toMatch(/Do not give advice/);
+  });
+});

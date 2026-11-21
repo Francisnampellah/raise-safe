@@ -100,6 +100,7 @@ export async function buildCoachContext(
     summary: options.conversation?.summary ?? null,
     lastPlan: plan ? { id: plan.id, activity: plan.plan.activity, daysAgo: Math.floor((Date.now() - Date.parse(plan.createdAt)) / 86_400_000), rated: plan.rated } : null,
     language: options.language,
+    parentMessage: options.query,
     ...(openNudgeKind === 'followup' || openNudgeKind === 'checkin' || openNudgeKind === 'topic' ? { openNudge: { kind: openNudgeKind } } : {}),
     milestones: milestonesFor(child.age, milestoneRows, options.language ?? 'en'),
     knowledge: knowledge.map((item) => ({ source: item.source, note: item.note })),
