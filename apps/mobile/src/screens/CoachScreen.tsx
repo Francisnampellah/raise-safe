@@ -48,6 +48,9 @@ function PlanCard({ plan, s }: { plan: Extract<ChatAttachment, { type: 'plan' }>
 
 type SavedKind = Extract<ChatAttachment, { type: 'saved' }>['kind'];
 
+/** The coach quietly keeps these in the background. They are never shown as tags under a reply; only things the parent asked for are confirmed on screen. */
+const QUIET_KINDS: SavedKind[] = ['memory', 'feedback', 'profile', 'behavior', 'milestone', 'checkin'];
+
 function SavedChip({ kind, text, tr }: { kind: SavedKind; text: string; tr: RaiseSafe['tr'] }) {
   // Things the coach did on request (a child added, a reminder set, a message sent) arrive as full sentences.
   const full = kind === 'child' || kind === 'checkin' || kind === 'milestone' || kind === 'setting' || kind === 'support';
@@ -246,7 +249,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                 <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
                 <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
-                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} tr={tr} /> : a.type === 'switch_child' ? <SwitchChip key={index} name={a.name} childId={a.childId} s={s} /> : <SavedChip key={index} kind={a.kind} text={a.text} tr={tr} />))}
+                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} tr={tr} /> : a.type === 'switch_child' ? <SwitchChip key={index} name={a.name} childId={a.childId} s={s} /> : QUIET_KINDS.includes(a.kind) ? null : <SavedChip key={index} kind={a.kind} text={a.text} tr={tr} />))}
                 </View>
               </View>
             ),
