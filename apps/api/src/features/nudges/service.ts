@@ -84,7 +84,7 @@ async function deliver(deps: NudgeDeps, user: { id: string; language: string }, 
       update: {}, select: { id: true, summary: true, summarizedMessages: true },
     });
     // A chat left idle is archived first, so the message opens a fresh one.
-    await archiveIfIdle(db, conversation, router.for('summarizer'), (task) => void task.catch(() => undefined));
+    await archiveIfIdle(db, conversation, (task) => void task.catch(() => undefined));
     const bundle = await buildCoachContext(d1, db, user.id, childId, { language, conversation });
     if (!bundle) throw new Error('child missing');
     const plan = followUp?.planId ? await db.plan.findFirst({ where: { id: followUp.planId }, select: { activity: true, aim: true } }) : null;

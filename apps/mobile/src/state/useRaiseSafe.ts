@@ -4,7 +4,7 @@ import { getNotificationSettings, registerPushToken, removePushToken, setNotific
 import { childOf, forgetPushToken, lastNotificationTap, onNotificationReceived, onNotificationTapped, pushAllowed, registerForPush, savedPushToken } from '../features/notifications/push';
 import {
   createActivityFeedback, createChild, createChildMemory, createSupportRequest, createWeeklyCheckIn, deleteAccount, deleteChild, deleteChildMemory,
-  deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, setMilestone, type Milestones, type MilestoneStatus, getChildProgress, getChildren, getConversation, createPlan, getPlans, getCoachNotes, clearCoachNotes, getPastChat, getPastChats, startNewChat, getSupportRequests, getWeeklyCheckIns,
+  deleteBehavior, getActivityFeedback, getChildMemories, getDevelopment, setMilestone, type Milestones, type MilestoneStatus, getChildProgress, getChildren, getConversation, createPlan, getPlans, getPastChat, getPastChats, startNewChat, getSupportRequests, getWeeklyCheckIns,
   getWeeklyReminderPreference, logOut, requestSignInCode, sendConversationMessage, updateChild, updateLanguage, updateWeeklyReminderPreference, verifySignInCode,
   type ActivityFeedback, type ActivityFeedbackStatus, type AuthResult, type Child, type ChildMemory, type ChildProgress, type ConversationMessage, type PastChat,
   type DailyGuidance, type DevelopmentalStage, type SupportRequest, type TrackedBehavior, type WeeklyCheckIn, type WeeklyReminderPreference,
@@ -16,6 +16,9 @@ import { deviceLanguage, isLanguage, t as translate, translateApiError, type Lan
 import type { AppTab } from '../components/ui';
 
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+/** A message the parent just sent that the server has not stored yet stays on screen when a reload arrives. */
+const withUnsent = (loaded: ConversationMessage[], current: ConversationMessage[]) => [...loaded, ...current.filter((m) => m.id.startsWith('pending-'))];
 
 export type Sheet = null | 'urgent' | 'delete-child' | 'delete-account';
 export type WizardMode = null | 'create' | 'edit';
@@ -64,7 +67,6 @@ export function useRaiseSafe() {
   const [planHistory, setPlanHistory] = useState<SavedPlan[]>([]);
   const [planHistoryLoading, setPlanHistoryLoading] = useState(false);
   const [guidancePlanId, setGuidancePlanId] = useState<string | null>(null);
-  const [coachNotes, setCoachNotes] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [toast, setToast] = useState('');
 
@@ -166,7 +168,7 @@ export function useRaiseSafe() {
 
   const loadConversation = useCallback(async (_childId: string, t: string) => {
     setConversationLoading(true); setConversationError('');
-    try { setMessages((await getConversation(t)).messages); }
+    try { const loaded = (await getConversation(t)).messages; setMessages((list) => withUnsent(loaded, list)); }
     catch (error) { setConversationError(errorText(error, 'error.conversationLoad')); }
     finally { setConversationLoading(false); }
   }, [errorText]);
@@ -211,15 +213,14 @@ export function useRaiseSafe() {
     void getDevelopment(t, childId, languageRef.current).then(setDevelopment).catch(() => undefined);
     void getChildMemories(t, childId).then(setMemories).catch(() => setMemoryError(tr('error.memoriesLoad')));
     void loadHistory(childId);
-    void getCoachNotes(t).then(setCoachNotes).catch(() => undefined);
   }, [loadFeedback, loadConversation, loadProgress, tr, loadHistory]);
 
   const resetChildData = () => {
     setGuidance(null); setGuidanceError(''); setFeedback([]); setFeedbackNote(''); setFeedbackStatus(null); setFeedbackSaved(false);
-    setMessages([]); setDraft(''); setConversationError(''); setSafetyMode(false);
+    setConversationError(''); setSafetyMode(false);
     setCheckIns([]); setProgress(null); setMemories([]); setDevelopment({ stage: null, behaviors: [], milestones: { items: [], watch: [] } });
     setReflectStep(1); setWins(''); setChallenge(''); setNextStep('');
-    setPlanHistory([]); setPlanDetailKey(null); setGuidancePlanId(null); setCoachNotes(null);
+    setPlanHistory([]); setPlanDetailKey(null); setGuidancePlanId(null);
   };
 
   const resetAll = () => {
@@ -259,7 +260,7 @@ export function useRaiseSafe() {
   const hasWaiting = messages.some((m) => m.pending);
   useEffect(() => {
     if (!hasWaiting || !token) return;
-    const timer = setInterval(() => { void getConversation(token).then((c) => { setMessages(c.messages); followChat(c.messages); }).catch(() => undefined); }, 20_000);
+    const timer = setInterval(() => { void getConversation(token).then((c) => { setMessages((list) => withUnsent(c.messages, list)); followChat(c.messages); }).catch(() => undefined); }, 20_000);
     return () => clearInterval(timer);
   }, [hasWaiting, token, followChat]);
 
@@ -481,8 +482,7 @@ export function useRaiseSafe() {
       if (result.notes === 'failed') setToast(tr('toast.notesFailed'));
       else if (result.notes === 'off' && !result.pending) setToast(tr('toast.notesOff'));
       // Earlier waiting messages were answered during this send; reload so they show as answered.
-      if (result.resolvedPending) void getConversation(token).then((c) => setMessages(c.messages)).catch(() => undefined);
-      void getCoachNotes(token).then(setCoachNotes).catch(() => undefined);
+      if (result.resolvedPending) void getConversation(token).then((c) => setMessages((list) => withUnsent(c.messages, list))).catch(() => undefined);
       // A plan made in chat becomes today's plan, so it can be rated from the Today tab too.
       const plan = created.flatMap((m) => m.attachments ?? []).find((a) => a.type === 'plan');
       if (plan?.type === 'plan') {
@@ -611,13 +611,6 @@ export function useRaiseSafe() {
   };
 
   const removeBehavior = (id: string, label = '') => confirmRemove(label, () => void doRemoveBehavior(id));
-  const clearNotes = () => {
-    if (!token) return;
-    Alert.alert(tr('notes.clearTitle'), tr('notes.clearBody'), [
-      { text: tr('common.cancel'), style: 'cancel' },
-      { text: tr('common.delete'), style: 'destructive', onPress: () => void clearCoachNotes(token).then(() => setCoachNotes(null)).catch(() => setToast(tr('error.connection'))) },
-    ]);
-  };
   const removeMemory = (id: string, note = '') => confirmRemove(note, () => void doRemoveMemory(id));
 
   const sendSupport = async () => {
@@ -645,7 +638,7 @@ export function useRaiseSafe() {
   // A message the coach started can arrive while the app is closed. Reload the open chat when the app comes back,
   // and when a notification arrives while it is open.
   const refreshChat = useCallback(() => {
-    if (token) void getConversation(token).then((c) => { setMessages(c.messages); followChat(c.messages); }).catch(() => undefined);
+    if (token) void getConversation(token).then((c) => { setMessages((list) => withUnsent(c.messages, list)); followChat(c.messages); }).catch(() => undefined);
   }, [token, followChat]);
   useEffect(() => {
     const appState = AppState.addEventListener('change', (state) => { if (state === 'active') refreshChat(); });
@@ -733,7 +726,7 @@ export function useRaiseSafe() {
     restoring, email, setEmail, code, setCode, awaitingCode, authBusy, authError, sessionExpired, resendIn, token, parentEmail,
     sendCode, verifyCode, useDifferentEmail, signOut,
     children, activeChild, selectChild,
-    tab, goTab, goBack, openCheckin, coachOpen, openCoach, closeCoach, planView, setPlanView, youView, setYouView, kidsDetailOpen, openKidsDetail, closeKidsDetail, planHistory, planHistoryLoading, coachNotes, clearNotes, planDetailKey, openPlanDetail, openTodayPlan, closePlanDetail, sheet, setSheet, toast, dismissToast,
+    tab, goTab, goBack, openCheckin, coachOpen, openCoach, closeCoach, planView, setPlanView, youView, setYouView, kidsDetailOpen, openKidsDetail, closeKidsDetail, planHistory, planHistoryLoading, planDetailKey, openPlanDetail, openTodayPlan, closePlanDetail, sheet, setSheet, toast, dismissToast,
     wizardMode, wizardStep, setWizardStep, childName, setChildName, childAge, setChildAge, childGender, setChildGender, childInterests, setChildInterests, childChallenges, setChildChallenges, childGoals, setChildGoals,
     wizardError, wizardBusy, openWizard, closeWizard, saveChild,
     guidance, guidanceError, guidanceLoading, makePlan, feedback, feedbackLoading, feedbackError, feedbackNote, setFeedbackNote, feedbackStatus, feedbackSending, feedbackSaved, sendFeedback,

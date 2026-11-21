@@ -256,22 +256,6 @@ export async function getPlans(token: string, childId: string) {
   return body.plans;
 }
 
-export async function getCoachNotes(token: string) {
-  const response = await fetch(`${API_URL}/v1/conversation/notes`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: unknown; summary?: string | null };
-  if (!response.ok) throw new Error(apiError(body.error, 'Could not load notes'));
-  return body.summary ?? null;
-}
-
-export async function clearCoachNotes(token: string) {
-  const response = await fetch(`${API_URL}/v1/conversation/notes`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ summary: '' }),
-  });
-  if (!response.ok) throw new Error('Could not clear notes');
-}
-
 export async function getActivityFeedback(token: string, childId: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/activity-feedback`, {
     headers: { Authorization: `Bearer ${token}` },

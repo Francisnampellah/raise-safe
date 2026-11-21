@@ -221,30 +221,34 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
           accessibilityLiveRegion="polite"
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
-          contentContainerStyle={{ gap: 16, paddingVertical: 18, paddingHorizontal: 16 }}
+          contentContainerStyle={{ paddingVertical: 18, paddingHorizontal: 16 }}
           style={{ flex: 1 }}
         >
           {s.conversationLoading ? <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>{tr('coach.loadingConversation')}</Text> : <Text style={{ alignSelf: 'center', fontFamily: F.fig6, fontSize: 13, color: c.gray }}>{viewing ? tr('coach.pastChat', { date: formatChatDate(viewing.chat.startedAt, s.language) }) : tr('common.today')}</Text>}
-          {shown.map((m) =>
-            m.role === 'parent' ? (
-              <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '86%', gap: 6 }}>
-                <View style={[bubbleIn, { maxWidth: '100%' }]}>
+          {shown.map((m, index) => {
+            // Messages from the same side, back to back, read as one reply: tighter spacing, joined corners, one avatar.
+            const joinedAbove = shown[index - 1]?.role === m.role;
+            const joinedBelow = shown[index + 1]?.role === m.role;
+            const gapAbove = index === 0 ? 0 : joinedAbove ? 3 : 16;
+            return m.role === 'parent' ? (
+              <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '86%', gap: 6, marginTop: gapAbove }}>
+                <View style={[bubbleIn, { maxWidth: '100%' }, joinedAbove ? { borderTopRightRadius: 6 } : null, joinedBelow ? { borderBottomRightRadius: 6 } : null]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 23, color: c.white }}>{m.content}</Text>
                 </View>
                 {m.pending ? <Text accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-end', fontFamily: F.fig5, fontSize: 13, lineHeight: 18, color: c.gray }}>{tr('coach.pending')}</Text> : null}
               </View>
             ) : (
-              <View key={m.id} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 10, maxWidth: '90%' }}>
-                <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
-                <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
+              <View key={m.id} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 10, maxWidth: '90%', marginTop: gapAbove }}>
+                <View style={{ width: 32, marginTop: 4 }}>{joinedAbove ? null : <CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} />}</View>
+                <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: joinedAbove ? 6 : 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
                   {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} tr={tr} /> : QUIET_KINDS.includes(a.kind) ? null : <SavedChip key={index} kind={a.kind} text={a.text} tr={tr} />))}
                 </View>
               </View>
-            ),
-          )}
+            );
+          })}
           {s.conversationSending ? (
-            <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 }}>
               <CoachAvatar mood="thinking" />
               <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white }, shadow.card]}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.blue }} />

@@ -49,16 +49,6 @@ function Memories({ s }: { s: RaiseSafe }) {
       />
       {s.memoryError ? <Text accessibilityRole="alert" style={{ fontFamily: F.fig6, fontSize: 14, color: c.red }}>{s.memoryError}</Text> : null}
       <PillButton label={s.memorySaving ? tr('common.saving') : tr('you.saveMemory')} kind={s.memorySaving ? 'busy' : 'primary'} disabled={s.memorySaving} height={52} fontSize={16} onPress={s.saveMemory} />
-      <View style={{ gap: 6, padding: 14, borderRadius: 20, backgroundColor: c.sky }}>
-        <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blueDark }}>{tr('notes.title')}</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 13, lineHeight: 18, color: c.gray }}>{tr('notes.sub')}</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 21, color: c.navy }}>{s.coachNotes ?? tr('notes.empty')}</Text>
-        {s.coachNotes ? (
-          <Pressable accessibilityRole="button" onPress={s.clearNotes} style={{ height: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>{tr('notes.clear')}</Text>
-          </Pressable>
-        ) : null}
-      </View>
       <View style={{ gap: 8 }}>
         {s.memories.length === 0 ? <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.gray }}>{tr('you.noMemories')}</Text> : null}
         {s.memories.map((memory, index) => (

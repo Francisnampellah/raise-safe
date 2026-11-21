@@ -185,13 +185,27 @@ export async function setWeeklyReminder(deps: WriteDeps, preference: WeeklyRemin
 
 /* ---------- the coach's own notes ---------- */
 
+/**
+ * What the coach remembers about one child: the concerns it is tracking (with when it started and how it is going) and the
+ * lasting facts it has saved. Nothing here comes from another child.
+ */
 export async function readCoachNotes(deps: WriteDeps, childId: string): Promise<string | null | undefined> {
   if (!(await owns(deps, childId))) return undefined;
-  const conversation = await deps.db.conversation.findUnique({ where: { userId: deps.userId }, select: { summary: true } });
-  return conversation?.summary ?? null;
+  const [behaviors, memories] = await Promise.all([
+    deps.db.childBehavior.findMany({ where: { userId: deps.userId, childId }, orderBy: { updatedAt: 'desc' }, take: 15, select: { label: true, status: true, note: true, firstSeenAt: true } }),
+    deps.db.childMemory.findMany({ where: { userId: deps.userId, childId }, orderBy: { createdAt: 'desc' }, take: 15, select: { note: true } }),
+  ]);
+  const lines = [
+    ...behaviors.map((item) => `${item.label} (${item.status}, since ${item.firstSeenAt.toISOString().slice(0, 10)})${item.note ? `: ${item.note}` : ''}`),
+    ...memories.map((item) => item.note),
+  ];
+  return lines.length ? lines.join('\n') : null;
 }
 
+/** Forgets the concerns tracked for one child. Saved facts are removed one at a time. */
 export async function clearCoachNotes(deps: WriteDeps, childId: string): Promise<boolean> {
-  const updated = await deps.db.conversation.updateMany({ where: { userId: deps.userId }, data: { summary: null } });
-  return updated.count > 0;
+  if (!(await owns(deps, childId))) return false;
+  await deps.d1.prepare('DELETE FROM behavior_events WHERE behavior_id IN (SELECT id FROM child_behaviors WHERE child_id = ? AND user_id = ?)').bind(childId, deps.userId).run();
+  await deps.d1.prepare('DELETE FROM child_behaviors WHERE child_id = ? AND user_id = ?').bind(childId, deps.userId).run();
+  return true;
 }

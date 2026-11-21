@@ -65,7 +65,7 @@ export async function handleParentMessage(deps: TurnDeps, input: MessageInput): 
   });
   // A chat left idle is archived first and its summary awaited, so this reply already remembers it.
   const folded: Promise<unknown>[] = [];
-  await archiveIfIdle(db, conversation, deps.router.for('summarizer'), (task: Promise<unknown>) => folded.push(task));
+  await archiveIfIdle(db, conversation, (task: Promise<unknown>) => folded.push(task));
   if (folded.length) {
     await Promise.all(folded);
     Object.assign(conversation, await db.conversation.findUniqueOrThrow({ where: { id: conversation.id }, select: { summary: true, summarizedMessages: true } }));

@@ -13,7 +13,6 @@ import { buildCoachContext, type CoachBundle } from './context';
 import { coachResponder, firstName, type ChatAttachment, type CoachingContext, type CoachReply } from './responder';
 import { acceptableClarification, canSave, clarifyingQuestion, decideSubject, needsClarity, type Member, guessSubject, needsGuess, subjectGuidance, type RecentTurn, type Subject } from '../coach/subject';
 import { findChildByName, screenMessage, type MessageScreen } from './screen';
-import { refreshSummary } from './summary';
 
 /**
  * One turn of the coach: take a parent's message, answer it, and record what should be remembered.
@@ -94,7 +93,9 @@ async function applyScreen(
 
   // A memory belongs to the child the parent named, otherwise the child the conversation is about.
   const memoryChild = screen.memory?.child ? findChildByName(family, screen.memory.child) : fallbackChild;
-  if (screen.memory && memoryChild) {
+  // A concern that is easing or over lives in the tracked concerns, never as a lasting fact too.
+  const easing = screen.behaviors.some((item) => item.status === 'resolved' || item.status === 'improving');
+  if (screen.memory && memoryChild && !easing) {
     const saved = await saveMemory(writes, { childId: memoryChild.id, category: screen.memory.category, note: screen.memory.note });
     if (saved.status === 'saved') chips.push({ type: 'saved', kind: 'memory', text: memoryChild.id === childId ? screen.memory.note : `${firstName(memoryChild.name)}: ${screen.memory.note}` });
   }
@@ -224,7 +225,6 @@ export async function runTurn(deps: TurnDeps, input: TurnInput): Promise<TurnRes
       const stored = await savePlan(db, { userId, childId: planChild.id, dateKey: dateKeyOrToday(input.date), source: 'chat', language, plan: attachment.plan });
       attachment.planId = stored.id;
     }
-    deps.defer(refreshSummary(db, conversation, family.map((member) => member.name), router.for('summarizer'), language).catch(() => undefined));
   }
 
   // on: facts were checked and saved. off: no screener is configured. failed: it ran into an error for this message.

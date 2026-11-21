@@ -413,18 +413,24 @@ export function StageCard({ s }: { s: RaiseSafe }) {
 
 export function BehaviorsCard({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
-  const behaviors = s.development.behaviors;
-  if (!behaviors.length) return null;
+  const all = s.development.behaviors;
+  if (!all.length) return null;
+  // What is still going on comes first. Anything that has ended stays on record, below, and quieter.
+  const behaviors = [...all.filter((item) => item.status !== 'resolved'), ...all.filter((item) => item.status === 'resolved')];
+  const firstEarlier = behaviors.findIndex((item) => item.status === 'resolved');
   return (
     <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
       <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.behaviors')}</Text>
       <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr('reflect.behaviorsSub')}</Text>
-      {behaviors.map((behavior) => {
+      {behaviors.map((behavior, index) => {
         const look = statusStyle[behavior.status];
         return (
-          <View key={behavior.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+          <View key={behavior.id} style={{ gap: 4 }}>
+          {index === firstEarlier && firstEarlier > 0 ? <Text style={{ fontFamily: F.fig7, fontSize: 12, letterSpacing: 0.6, color: c.gray, textTransform: 'uppercase', paddingTop: 6 }}>{tr('reflect.endedConcerns')}</Text> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, opacity: behavior.status === 'resolved' ? 0.6 : 1 }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy, textTransform: 'capitalize' }}>{behavior.label}</Text>
+              {behavior.note ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.navy }}>{behavior.note}</Text> : null}
               <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr(`reflect.trend.${behavior.trend}` as TranslationKey)} · {tr('reflect.since', { date: formatShortDate(behavior.firstSeenAt, s.language) })}</Text>
             </View>
             <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: look.bg }}>
@@ -433,6 +439,7 @@ export function BehaviorsCard({ s }: { s: RaiseSafe }) {
             <Pressable accessibilityRole="button" accessibilityLabel={tr('reflect.remove', { label: behavior.label })} onPress={() => s.removeBehavior(behavior.id, behavior.label)} hitSlop={8} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cream }}>
               <Text style={{ fontFamily: F.fig7, fontSize: 16, color: c.gray }}>×</Text>
             </Pressable>
+          </View>
           </View>
         );
       })}

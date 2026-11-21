@@ -1,8 +1,8 @@
-import { Linking, Pressable, Text, View } from 'react-native';
-import { Avatar, DeleteArt, HeartArt } from '../components/art';
+import { Linking, Text, View } from 'react-native';
+import { DeleteArt, HeartArt } from '../components/art';
 import { PillButton, Sheet } from '../components/ui';
 import { EMERGENCY_NUMBER, emergencyTelUrl } from '../lib/emergency';
-import { c, F, shadow } from '../theme';
+import { c, F } from '../theme';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 
 const title = { fontFamily: F.fre6, fontSize: 26, color: c.navy } as const;

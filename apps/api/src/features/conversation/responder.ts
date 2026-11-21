@@ -17,11 +17,9 @@ export type CoachingContext = GuidanceProfile & {
   /** Earlier turns in this conversation, oldest first, not including the message being answered. */
   history?: ChatTurn[];
   /** Behaviour patterns being tracked for this child, newest first. */
-  behaviors?: { label: string; status: string; trend: string }[];
+  behaviors?: { label: string; status: string; trend: string; since?: string; note?: string }[];
   /** The parent's other children, so the coach can talk about any of them without a switch. */
   siblings?: { name: string; age: number | null; gender: string | null; interests: string | null; challenges: string | null; goals: string | null; notes?: string[] }[];
-  /** Rolling summary of the conversation before `history`. */
-  summary?: string | null;
   /** The latest plan the coach gave, and whether the parent has said how it went. */
   /** The coach started the latest message in this chat (a follow-up, the weekly check-in or a topic) and the parent may be answering it. */
   openNudge?: { kind: 'followup' | 'checkin' | 'topic' };
@@ -140,7 +138,7 @@ export function profileBlock(context: CoachingContext, focus: string[] = [firstN
   const language = context.language ?? 'en';
   const chat = firstName(context.name);
   const chatFacts: [string, string][] = [];
-  if (context.behaviors?.length) chatFacts.push(['tracked behaviours', context.behaviors.slice(0, 8).map((behavior) => `${behavior.label} (${behavior.status}${behavior.trend === 'better' ? ', getting better' : behavior.trend === 'worse' ? ', getting worse' : ''})`).join('; ')]);
+  if (context.behaviors?.length) chatFacts.push(['tracked behaviours', context.behaviors.slice(0, 8).map((behavior) => `${behavior.label} (${behavior.status === 'resolved' ? 'resolved, do not bring it up unless the parent does' : behavior.status}${behavior.since ? `, since ${behavior.since}` : ''}${behavior.trend === 'better' ? ', getting better' : behavior.trend === 'worse' ? ', getting worse' : ''})${behavior.note ? `: ${clean(behavior.note, 140)}` : ''}`).join('; ')]);
   for (const memory of (context.memories ?? []).slice(0, 8)) chatFacts.push([`saved ${categoryLabel[memory.category] ?? 'note'}`, clean(memory.note, 200)]);
   const feedback = context.recentFeedback ?? (context.latestFeedback ? [context.latestFeedback] : []);
   for (const item of feedback.slice(0, 3)) chatFacts.push(['recent activity', `${item.status.replaceAll('_', ' ')}${item.note ? ` ("${clean(item.note, 160)}")` : ''}`]);
@@ -159,7 +157,6 @@ export function profileBlock(context: CoachingContext, focus: string[] = [firstN
   // The child the message is about comes first.
   blocks.sort((x, y) => Number(focus.includes(y.name)) - Number(focus.includes(x.name)));
   const extra: string[] = [];
-  if (clean(context.summary, 1200)) extra.push(`Earlier conversations (summary; it may mention several children, so go by the name attached to each fact): ${clean(context.summary, 1200)}`);
   if (context.lastPlan) {
     const when = context.lastPlan.daysAgo <= 0 ? 'today' : context.lastPlan.daysAgo === 1 ? 'yesterday' : `${context.lastPlan.daysAgo} days ago`;
     extra.push(`Last plan you gave in this chat (${when}): ${clean(context.lastPlan.activity, 240)}. ${context.lastPlan.rated ? 'The parent has already said how it went.' : 'The parent has not said how it went. Ask about it naturally when it fits, not as your first words every time.'}`);
@@ -448,20 +445,6 @@ function deterministicReply(context: CoachingContext, reason?: string): CoachRep
     source: reason ? `Simplified guidance (${reason})` : 'Saved child profile and today’s guidance',
     why: 'The AI model was unavailable, so this is a fixed suggestion built from the saved age range, interests, challenge and goal. It is not a reply to your message.',
   };
-}
-
-const SUMMARY_PROMPT = `You keep a coach's private notes about a parent and child. Merge the previous notes with the new conversation into updated notes of at most 120 words. Keep only what a coach would want to remember later: the child's behaviours and what triggers them, what the parent tried and how it went, what worked, the parent's worries and feelings, and any open follow-ups. Write plain sentences, no headings or lists, no advice, and never include anything the parent did not say. When more than one child is listed, name the child each fact is about every time and never use he, she or they in place of a name.`;
-
-/** Folds older turns into the running summary so the coach keeps context beyond the recent messages. */
-export async function summarizeConversation(provider: ChatModelProvider, previous: string | null, turns: ChatTurn[], childName: string, family: string[] = [], language: Language = 'en'): Promise<string> {
-  const transcript = turns.map((turn) => `${turn.role === 'parent' ? 'Parent' : 'Coach'}: ${turn.content.replace(STORED_DISCLAIMER, '').trim().slice(0, TURN_CHARACTERS)}`).join('\n');
-  const result = await provider.generate({
-    system: SUMMARY_PROMPT,
-    prompt: `${childName ? `Child's first name: ${firstName(childName)}\n` : ''}${family.length > 1 ? `All the parent's children: ${family.map(firstName).join(', ')}. The chat covers all of them, so start each note with the name of the child it is about.\n` : ''}Write the notes in ${languageName(language)}.\n\nPrevious notes:\n${previous?.trim() || '(none yet)'}\n\nNew conversation:\n${transcript}\n\nUpdated notes:`,
-    temperature: 0.2,
-    maxTokens: 300,
-  });
-  return result.text.trim().slice(0, 1200);
 }
 
 const REPLY_WORD_LIMIT = 60;

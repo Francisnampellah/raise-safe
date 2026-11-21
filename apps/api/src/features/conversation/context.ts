@@ -112,7 +112,6 @@ export async function buildCoachContext(
     recentFeedback,
     memories: rankMemories(memories, query),
     latestCheckIn: latestCheckIn ?? null,
-    summary: options.conversation?.summary ?? null,
     lastPlan: plan ? { id: plan.id, activity: plan.plan.activity, daysAgo: Math.floor((Date.now() - Date.parse(plan.createdAt)) / 86_400_000), rated: plan.rated } : null,
     language: options.language,
     parentMessage: options.query,
@@ -126,7 +125,7 @@ export async function buildCoachContext(
     // A resolved pattern fades from view after two weeks, unless the parent brings it up again.
     behaviors: behaviors
       .filter((behavior) => behavior.status !== 'resolved' || Date.now() - Date.parse(behavior.updatedAt) < 14 * 86_400_000)
-      .map((behavior) => ({ label: behavior.label, status: behavior.status, trend: trendOf(behavior) })),
+      .map((behavior) => ({ label: behavior.label, status: behavior.status, trend: trendOf(behavior), since: behavior.firstSeenAt.slice(0, 10), ...(behavior.note ? { note: behavior.note } : {}) })),
   };
   return { child, family, tracked, siblingNotes, context };
 }
