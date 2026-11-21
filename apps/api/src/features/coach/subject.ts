@@ -31,8 +31,26 @@ export type Subject = { mode: SubjectMode; children: Member[]; candidates: Membe
 export type RecentTurn = { role: 'parent' | 'coach'; content: string; childId: string | null; at: Date };
 
 /** A subject is only carried over while the chat is fresh. */
-export const CARRY_OVER_MS = 30 * 60_000;
-const CARRY_OVER_TURNS = 8;
+// Once a child is the subject, the conversation stays on them until there is clear evidence it has moved on.
+export const CARRY_OVER_MS = 3 * 3_600_000;
+const CARRY_OVER_TURNS = 12;
+
+const MALE = /(^|[^\p{L}])(he|him|his|himself)(?=$|[^\p{L}])/iu;
+const FEMALE = /(^|[^\p{L}])(she|her|hers|herself)(?=$|[^\p{L}])/iu;
+// Wording that points at a different child: "my other one", "my son", "the baby", "mwanangu mwingine".
+const OTHER_CHILD = /(^|[^\p{L}])(my|the|your) (other|another|second|third|eldest|oldest|youngest|middle|older|younger|little|baby|son|daughter|boy|girl|twins?|toddler|teen(ager)?)(?=$|[^\p{L}])|(^|[^\p{L}])(another|other) (child|kid|one)(?=$|[^\p{L}])|(mtoto|mwanangu|watoto) (mwingine|wengine|mkubwa|mdogo)|(^|[^\p{L}])(mdogo|kaka|dada) wake/iu;
+
+/**
+ * Clear evidence that the parent has moved to a different child than the one just discussed: a pronoun of the other
+ * gender, or wording that points at another child. Without it, the conversation stays on the same child.
+ */
+export function shiftSignal(message: string, current: Member): boolean {
+  const male = MALE.test(message);
+  const female = FEMALE.test(message);
+  if (male && !female && current.gender === 'girl') return true;
+  if (female && !male && current.gender === 'boy') return true;
+  return OTHER_CHILD.test(message);
+}
 
 /** Words that mean the message is about one particular child even though no name is used. */
 const CHILD_TALK = /\b(he|she|him|her|his|hers|himself|herself|my (son|daughter|boy|girl|baby|toddler|child|kid|eldest|oldest|youngest|middle|twin|teen|teenager)|the (boy|girl|baby|toddler|twins?|eldest|oldest|youngest)|mwanangu|mtoto wangu|binti yangu|mwanangu wa|mvulana|msichana|kijana wangu|mdogo wangu|mkubwa|wa kwanza|wa pili|wa mwisho|yeye)\b/i;
@@ -109,11 +127,14 @@ export function decideSubject(input: {
     return { mode: 'continuing', children: [asked[0]!], candidates: [] };
   }
 
+  // Stay with the child already being discussed unless there is clear evidence the conversation has moved to someone else.
+  if (recent && !shiftSignal(message, recent)) return { mode: 'continuing', children: [recent], candidates: [] };
+
   if (guess) {
     const picked = byName(family, guess.child);
     const candidates = guess.candidates.map((name) => byName(family, name)).filter((member): member is Member => Boolean(member));
     // Talk that points at a child is never "nobody": carry on with the thread if there is one, otherwise ask.
-    if (guess.basis === 'none') return childish ? (recent ? { mode: 'continuing', children: [recent], candidates: [] } : { mode: 'ask', children: [], candidates: family }) : none;
+    if (guess.basis === 'none') return childish || recent ? { mode: 'ask', children: [], candidates: family } : none;
     if (picked && candidates.length <= 1) {
       // "Continuing" has to match the real thread: the child just discussed, or one the coach just asked about.
       const askedAbout = mentionsName(lastCoach, firstName(picked.name));
@@ -124,8 +145,8 @@ export function decideSubject(input: {
   }
 
   // The model could not be asked or answered badly. Use only what code can be sure of.
-  if (recent) return { mode: 'continuing', children: [recent], candidates: [] };
-  if (childish) return { mode: 'ask', children: [], candidates: family };
+  // A fresh thread that clearly moved on, with no answer from the model: ask rather than guess.
+  if (childish || recent) return { mode: 'ask', children: [], candidates: family };
   return none;
 }
 
@@ -133,6 +154,9 @@ export function decideSubject(input: {
 export function needsGuess(message: string, family: Member[], turns: RecentTurn[], now: Date): boolean {
   if (family.length < 2) return false;
   if (namedIn(message, family.map((member) => firstName(member.name))).length) return false;
+  // Already on a child and nothing says that has changed: no need to ask the model.
+  const recent = recentSubject(turns, family, now);
+  if (recent && !shiftSignal(message, recent)) return false;
   return looksLikeChildTalk(message);
 }
 

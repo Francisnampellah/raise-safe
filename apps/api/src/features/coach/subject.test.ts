@@ -34,7 +34,7 @@ describe('who a message is about', () => {
     expect(canSave(subject)).toBe(true);
   });
   it('does not carry over a child discussed long ago', () => {
-    const old = [turn('parent', 'Zuri screamed at bedtime', 'z', 120)];
+    const old = [turn('parent', 'Zuri screamed at bedtime', 'z', 600)];
     const subject = decide('she did it again', [zuri, amani], old, { child: 'Zuri', basis: 'continuing', candidates: ['Zuri'] });
     // The model says "continuing" but the thread is stale, so it is only a guess and must be confirmed.
     expect(subject.mode).toBe('inferred');
@@ -85,8 +85,32 @@ describe('five children and just "she"', () => {
     expect(decide('she is rude', family, [], { child: 'Grace', basis: 'inferred', candidates: ['Grace'] }).mode).toBe('ask');
     expect(decide('she is rude', family, [], { child: 'Zuri', basis: 'inferred', candidates: ['Zuri', 'Neema'] }).mode).toBe('ask');
   });
-  it('accepts "none" from the model as general talk', () => {
-    expect(decide('thanks, that helps', family, [turn('coach', 'Try two choices.', 'z')], { child: null, basis: 'none', candidates: [] }).mode).toBe('general');
+  it('accepts "none" from the model as general talk when nothing is being discussed', () => {
+    expect(decide('thanks, that helps', family, [], { child: null, basis: 'none', candidates: [] }).mode).toBe('general');
+  });
+});
+
+describe('staying with the child being discussed', () => {
+  const girls = [zuri, amani, neema, rehema];
+  const thread = [turn('parent', 'Neema looks weak', null, 9), turn('coach', 'Which child is this?', null, 8), turn('parent', 'Neema', 'n', 7), turn('coach', 'Sorry Neema is unwell.', 'n', 6), turn('parent', 'yeah, low energy', 'n', 5), turn('coach', 'Try small meals.', 'n', 4)];
+  it('keeps going with the same child for a follow-up, without asking the model or the parent', () => {
+    expect(needsGuess("she doesn't eat very well either", girls, thread, NOW)).toBe(false);
+    const subject = decide("she doesn't eat very well either", girls, thread, { child: null, basis: 'none', candidates: ['Zuri', 'Neema', 'Rehema'] });
+    expect(subject).toMatchObject({ mode: 'continuing', children: [{ id: 'n' }] });
+  });
+  it('still follows the child after a long pause in the same chat', () => {
+    const later = thread.map((item) => ({ ...item, at: new Date(item.at.getTime() - 2 * 3_600_000) }));
+    expect(decide('she is also very tired', girls, later).mode).toBe('continuing');
+  });
+  it('moves off the child only on clear evidence', () => {
+    // a pronoun of the other gender
+    expect(needsGuess('he hit me today', girls, thread, NOW)).toBe(true);
+    expect(decide('he hit me today', girls, thread).mode).not.toBe('continuing');
+    // wording that points at another child
+    expect(decide('my other child has a cough', girls, thread).mode).not.toBe('continuing');
+    expect(decide('mtoto mwingine ana homa', girls, thread).mode).not.toBe('continuing');
+    // a name always wins
+    expect(decide('Rehema is the problem now', girls, thread).children.map((child) => child.id)).toEqual(['r']);
   });
 });
 
