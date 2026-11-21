@@ -47,3 +47,78 @@ export type Conversation = Prisma.ConversationModel
  * 
  */
 export type ConversationMessage = Prisma.ConversationMessageModel
+/**
+ * Model ChildMemory
+ * A lasting fact about a child: a preference, strength, routine or strategy that works.
+ */
+export type ChildMemory = Prisma.ChildMemoryModel
+/**
+ * Model ChildBehavior
+ * A recurring behaviour pattern, tracked over time through BehaviorEvent rows.
+ */
+export type ChildBehavior = Prisma.ChildBehaviorModel
+/**
+ * Model BehaviorEvent
+ * 
+ */
+export type BehaviorEvent = Prisma.BehaviorEventModel
+/**
+ * Model WeeklyCheckIn
+ * 
+ */
+export type WeeklyCheckIn = Prisma.WeeklyCheckInModel
+/**
+ * Model WeeklyReminderPreference
+ * 
+ */
+export type WeeklyReminderPreference = Prisma.WeeklyReminderPreferenceModel
+/**
+ * Model SupportRequest
+ * 
+ */
+export type SupportRequest = Prisma.SupportRequestModel
+/**
+ * Model EmailAuthCode
+ * One-time sign-in codes. Keyed by email because the account may not exist yet.
+ */
+export type EmailAuthCode = Prisma.EmailAuthCodeModel
+/**
+ * Model Plan
+ * A plan for a child's day, stored so the coach can read it, any device can show it, and it can be rated.
+ */
+export type Plan = Prisma.PlanModel
+/**
+ * Model RateLimit
+ * Fixed-window counters for per-IP limits (sign-in codes, chat).
+ */
+export type RateLimit = Prisma.RateLimitModel
+/**
+ * Model PendingAction
+ * A destructive request awaiting the parent's confirmation in a later message.
+ */
+export type PendingAction = Prisma.PendingActionModel
+/**
+ * Model Activity
+ * Library of activities plans are built from. The model adapts the wording; it does not invent activities.
+ */
+export type Activity = Prisma.ActivityModel
+/**
+ * Model KnowledgeNote
+ * Paraphrased notes from reference sources, found by age band and topic words and shown to the coach when relevant.
+ */
+export type KnowledgeNote = Prisma.KnowledgeNoteModel
+/**
+ * Model PushToken
+ * One device that may receive push messages.
+ */
+export type PushToken = Prisma.PushTokenModel
+/**
+ * Model Nudge
+ * A message the coach started (or a follow-up waiting for its time).
+ */
+export type Nudge = Prisma.NudgeModel
+/**
+ * Model MilestoneRecord
+ * What a parent said about one milestone for one child. The latest word; never a score or a diagnosis.
+ */
+export type MilestoneRecord = Prisma.MilestoneRecordModel

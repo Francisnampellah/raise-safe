@@ -3,26 +3,16 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
-import { sendTransactionalEmail } from '../../services/email.service';
+import { createSupportRequest, type SupportRequest } from './service';
 
 const supportRequestSchema = z.object({
   message: z.string().trim().min(10, 'Please include a little more detail so a person can help.').max(1_000),
 });
 
-type SupportRequest = { id: string; message: string; status: 'open' | 'delivery_pending'; createdAt: string };
 type SupportContext = {
   Bindings: { DB: D1Database; RESEND_API_KEY?: string; EMAIL_FROM?: string; SUPPORT_INBOX?: string };
   Variables: { userId: string; prisma: DatabaseClient };
 };
-
-async function notifySupportInbox(
-  request: SupportRequest,
-  parentEmail: string,
-  env: SupportContext['Bindings'],
-) {
-  if (!env.SUPPORT_INBOX) return false;
-  return sendTransactionalEmail(env, { to: env.SUPPORT_INBOX, replyTo: parentEmail, subject: 'New Raise Safe support request', text: `A parent requested human support. Reply directly to ${parentEmail}.\n\nRequest:\n${request.message}\n\nRequest ID: ${request.id}` });
-}
 
 export const supportRoutes = new Hono<SupportContext>();
 supportRoutes.use('*', requireSession);
@@ -35,26 +25,7 @@ supportRoutes.get('/', async (c) => {
 });
 
 supportRoutes.post('/', zValidator('json', supportRequestSchema), async (c) => {
-  const userId = c.get('userId');
-  const user = await c.get('prisma').user.findUnique({ where: { id: userId }, select: { email: true } });
-  if (!user) return c.json({ error: 'Account not found' }, 404);
-
-  const request: SupportRequest = {
-    id: crypto.randomUUID(),
-    message: c.req.valid('json').message,
-    status: 'open',
-    createdAt: new Date().toISOString(),
-  };
-  await c.env.DB.prepare('INSERT INTO support_requests (id, user_id, message, status, created_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(request.id, userId, request.message, request.status, request.createdAt).run();
-
-  try {
-    if (await notifySupportInbox(request, user.email, c.env)) return c.json({ request }, 201);
-  } catch (error) {
-    console.error('support.notify.failed', { name: error instanceof Error ? error.name : 'unknown' });
-  }
-
-  const pending = { ...request, status: 'delivery_pending' as const };
-  await c.env.DB.prepare('UPDATE support_requests SET status = ? WHERE id = ?').bind(pending.status, pending.id).run();
-  return c.json({ request: pending }, 202);
+  const result = await createSupportRequest(c.get('prisma'), c.env.DB, c.env, c.get('userId'), c.req.valid('json').message);
+  if (!result) return c.json({ error: 'Account not found' }, 404);
+  return c.json({ request: result.request }, result.delivered ? 201 : 202);
 });

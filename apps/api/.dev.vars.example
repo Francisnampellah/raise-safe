@@ -1,3 +1,4 @@
 # Copy to .dev.vars. Never commit real values.
 ENVIRONMENT=development
-OPENAI_API_KEY=replace_me
+# OpenAI API key for the coach (https://platform.openai.com/api-keys).
+# In production set it with: pnpm exec wrangler secret put OPENAI_API_KEY

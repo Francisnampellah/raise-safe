@@ -3,6 +3,9 @@
   "private": true,
   "packageManager": "pnpm@11.8.0",
   "scripts": {
+    "build": "pnpm -r --if-present build",
+    "build:mobile": "pnpm --filter @raise-safe/mobile build",
+    "build:api": "pnpm --filter @raise-safe/api deploy:dry-run",
     "dev:api": "pnpm --filter @raise-safe/api dev",
     "dev:mobile": "pnpm --filter @raise-safe/mobile start",
     "typecheck": "pnpm -r typecheck",

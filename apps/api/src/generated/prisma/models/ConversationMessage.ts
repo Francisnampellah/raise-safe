@@ -20,70 +20,128 @@ export type ConversationMessageModel = runtime.Types.Result.DefaultSelection<Pri
 
 export type AggregateConversationMessage = {
   _count: ConversationMessageCountAggregateOutputType | null
+  _avg: ConversationMessageAvgAggregateOutputType | null
+  _sum: ConversationMessageSumAggregateOutputType | null
   _min: ConversationMessageMinAggregateOutputType | null
   _max: ConversationMessageMaxAggregateOutputType | null
+}
+
+export type ConversationMessageAvgAggregateOutputType = {
+  pending: number | null
+  screenPending: number | null
+}
+
+export type ConversationMessageSumAggregateOutputType = {
+  pending: number | null
+  screenPending: number | null
 }
 
 export type ConversationMessageMinAggregateOutputType = {
   id: string | null
   conversationId: string | null
+  childId: string | null
   role: string | null
   content: string | null
   source: string | null
   why: string | null
+  attachments: string | null
   createdAt: Date | null
+  archivedAt: Date | null
+  pending: number | null
+  pendingClaimedAt: Date | null
+  screenPending: number | null
 }
 
 export type ConversationMessageMaxAggregateOutputType = {
   id: string | null
   conversationId: string | null
+  childId: string | null
   role: string | null
   content: string | null
   source: string | null
   why: string | null
+  attachments: string | null
   createdAt: Date | null
+  archivedAt: Date | null
+  pending: number | null
+  pendingClaimedAt: Date | null
+  screenPending: number | null
 }
 
 export type ConversationMessageCountAggregateOutputType = {
   id: number
   conversationId: number
+  childId: number
   role: number
   content: number
   source: number
   why: number
+  attachments: number
   createdAt: number
+  archivedAt: number
+  pending: number
+  pendingClaimedAt: number
+  screenPending: number
   _all: number
 }
 
 
+export type ConversationMessageAvgAggregateInputType = {
+  pending?: true
+  screenPending?: true
+}
+
+export type ConversationMessageSumAggregateInputType = {
+  pending?: true
+  screenPending?: true
+}
+
 export type ConversationMessageMinAggregateInputType = {
   id?: true
   conversationId?: true
+  childId?: true
   role?: true
   content?: true
   source?: true
   why?: true
+  attachments?: true
   createdAt?: true
+  archivedAt?: true
+  pending?: true
+  pendingClaimedAt?: true
+  screenPending?: true
 }
 
 export type ConversationMessageMaxAggregateInputType = {
   id?: true
   conversationId?: true
+  childId?: true
   role?: true
   content?: true
   source?: true
   why?: true
+  attachments?: true
   createdAt?: true
+  archivedAt?: true
+  pending?: true
+  pendingClaimedAt?: true
+  screenPending?: true
 }
 
 export type ConversationMessageCountAggregateInputType = {
   id?: true
   conversationId?: true
+  childId?: true
   role?: true
   content?: true
   source?: true
   why?: true
+  attachments?: true
   createdAt?: true
+  archivedAt?: true
+  pending?: true
+  pendingClaimedAt?: true
+  screenPending?: true
   _all?: true
 }
 
@@ -125,6 +183,18 @@ export type ConversationMessageAggregateArgs<ExtArgs extends runtime.Types.Exten
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: ConversationMessageAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: ConversationMessageSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: ConversationMessageMinAggregateInputType
@@ -155,6 +225,8 @@ export type ConversationMessageGroupByArgs<ExtArgs extends runtime.Types.Extensi
   take?: number
   skip?: number
   _count?: ConversationMessageCountAggregateInputType | true
+  _avg?: ConversationMessageAvgAggregateInputType
+  _sum?: ConversationMessageSumAggregateInputType
   _min?: ConversationMessageMinAggregateInputType
   _max?: ConversationMessageMaxAggregateInputType
 }
@@ -162,12 +234,20 @@ export type ConversationMessageGroupByArgs<ExtArgs extends runtime.Types.Extensi
 export type ConversationMessageGroupByOutputType = {
   id: string
   conversationId: string
+  childId: string | null
   role: string
   content: string
   source: string | null
   why: string | null
+  attachments: string | null
   createdAt: Date
+  archivedAt: Date | null
+  pending: number
+  pendingClaimedAt: Date | null
+  screenPending: number
   _count: ConversationMessageCountAggregateOutputType | null
+  _avg: ConversationMessageAvgAggregateOutputType | null
+  _sum: ConversationMessageSumAggregateOutputType | null
   _min: ConversationMessageMinAggregateOutputType | null
   _max: ConversationMessageMaxAggregateOutputType | null
 }
@@ -193,23 +273,37 @@ export type ConversationMessageWhereInput = {
   NOT?: Prisma.ConversationMessageWhereInput | Prisma.ConversationMessageWhereInput[]
   id?: Prisma.StringFilter<"ConversationMessage"> | string
   conversationId?: Prisma.StringFilter<"ConversationMessage"> | string
+  childId?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
   role?: Prisma.StringFilter<"ConversationMessage"> | string
   content?: Prisma.StringFilter<"ConversationMessage"> | string
   source?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
   why?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
+  attachments?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ConversationMessage"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"ConversationMessage"> | Date | string | null
+  pending?: Prisma.IntFilter<"ConversationMessage"> | number
+  pendingClaimedAt?: Prisma.DateTimeNullableFilter<"ConversationMessage"> | Date | string | null
+  screenPending?: Prisma.IntFilter<"ConversationMessage"> | number
   conversation?: Prisma.XOR<Prisma.ConversationScalarRelationFilter, Prisma.ConversationWhereInput>
+  child?: Prisma.XOR<Prisma.ChildNullableScalarRelationFilter, Prisma.ChildWhereInput> | null
 }
 
 export type ConversationMessageOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   conversationId?: Prisma.SortOrder
+  childId?: Prisma.SortOrderInput | Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   source?: Prisma.SortOrderInput | Prisma.SortOrder
   why?: Prisma.SortOrderInput | Prisma.SortOrder
+  attachments?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pending?: Prisma.SortOrder
+  pendingClaimedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
   conversation?: Prisma.ConversationOrderByWithRelationInput
+  child?: Prisma.ChildOrderByWithRelationInput
 }
 
 export type ConversationMessageWhereUniqueInput = Prisma.AtLeast<{
@@ -218,25 +312,40 @@ export type ConversationMessageWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.ConversationMessageWhereInput[]
   NOT?: Prisma.ConversationMessageWhereInput | Prisma.ConversationMessageWhereInput[]
   conversationId?: Prisma.StringFilter<"ConversationMessage"> | string
+  childId?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
   role?: Prisma.StringFilter<"ConversationMessage"> | string
   content?: Prisma.StringFilter<"ConversationMessage"> | string
   source?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
   why?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
+  attachments?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ConversationMessage"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"ConversationMessage"> | Date | string | null
+  pending?: Prisma.IntFilter<"ConversationMessage"> | number
+  pendingClaimedAt?: Prisma.DateTimeNullableFilter<"ConversationMessage"> | Date | string | null
+  screenPending?: Prisma.IntFilter<"ConversationMessage"> | number
   conversation?: Prisma.XOR<Prisma.ConversationScalarRelationFilter, Prisma.ConversationWhereInput>
+  child?: Prisma.XOR<Prisma.ChildNullableScalarRelationFilter, Prisma.ChildWhereInput> | null
 }, "id">
 
 export type ConversationMessageOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   conversationId?: Prisma.SortOrder
+  childId?: Prisma.SortOrderInput | Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   source?: Prisma.SortOrderInput | Prisma.SortOrder
   why?: Prisma.SortOrderInput | Prisma.SortOrder
+  attachments?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  pending?: Prisma.SortOrder
+  pendingClaimedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
   _count?: Prisma.ConversationMessageCountOrderByAggregateInput
+  _avg?: Prisma.ConversationMessageAvgOrderByAggregateInput
   _max?: Prisma.ConversationMessageMaxOrderByAggregateInput
   _min?: Prisma.ConversationMessageMinOrderByAggregateInput
+  _sum?: Prisma.ConversationMessageSumOrderByAggregateInput
 }
 
 export type ConversationMessageScalarWhereWithAggregatesInput = {
@@ -245,11 +354,17 @@ export type ConversationMessageScalarWhereWithAggregatesInput = {
   NOT?: Prisma.ConversationMessageScalarWhereWithAggregatesInput | Prisma.ConversationMessageScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"ConversationMessage"> | string
   conversationId?: Prisma.StringWithAggregatesFilter<"ConversationMessage"> | string
+  childId?: Prisma.StringNullableWithAggregatesFilter<"ConversationMessage"> | string | null
   role?: Prisma.StringWithAggregatesFilter<"ConversationMessage"> | string
   content?: Prisma.StringWithAggregatesFilter<"ConversationMessage"> | string
   source?: Prisma.StringNullableWithAggregatesFilter<"ConversationMessage"> | string | null
   why?: Prisma.StringNullableWithAggregatesFilter<"ConversationMessage"> | string | null
+  attachments?: Prisma.StringNullableWithAggregatesFilter<"ConversationMessage"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ConversationMessage"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"ConversationMessage"> | Date | string | null
+  pending?: Prisma.IntWithAggregatesFilter<"ConversationMessage"> | number
+  pendingClaimedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"ConversationMessage"> | Date | string | null
+  screenPending?: Prisma.IntWithAggregatesFilter<"ConversationMessage"> | number
 }
 
 export type ConversationMessageCreateInput = {
@@ -258,18 +373,30 @@ export type ConversationMessageCreateInput = {
   content: string
   source?: string | null
   why?: string | null
+  attachments?: string | null
   createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
   conversation: Prisma.ConversationCreateNestedOneWithoutMessagesInput
+  child?: Prisma.ChildCreateNestedOneWithoutConversationMessagesInput
 }
 
 export type ConversationMessageUncheckedCreateInput = {
   id: string
   conversationId: string
+  childId?: string | null
   role: string
   content: string
   source?: string | null
   why?: string | null
+  attachments?: string | null
   createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
 }
 
 export type ConversationMessageUpdateInput = {
@@ -278,28 +405,46 @@ export type ConversationMessageUpdateInput = {
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
   conversation?: Prisma.ConversationUpdateOneRequiredWithoutMessagesNestedInput
+  child?: Prisma.ChildUpdateOneWithoutConversationMessagesNestedInput
 }
 
 export type ConversationMessageUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   conversationId?: Prisma.StringFieldUpdateOperationsInput | string
+  childId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ConversationMessageCreateManyInput = {
   id: string
   conversationId: string
+  childId?: string | null
   role: string
   content: string
   source?: string | null
   why?: string | null
+  attachments?: string | null
   createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
 }
 
 export type ConversationMessageUpdateManyMutationInput = {
@@ -308,17 +453,28 @@ export type ConversationMessageUpdateManyMutationInput = {
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ConversationMessageUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   conversationId?: Prisma.StringFieldUpdateOperationsInput | string
+  childId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ConversationMessageListRelationFilter = {
@@ -334,31 +490,101 @@ export type ConversationMessageOrderByRelationAggregateInput = {
 export type ConversationMessageCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   conversationId?: Prisma.SortOrder
+  childId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   source?: Prisma.SortOrder
   why?: Prisma.SortOrder
+  attachments?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  pending?: Prisma.SortOrder
+  pendingClaimedAt?: Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
+}
+
+export type ConversationMessageAvgOrderByAggregateInput = {
+  pending?: Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
 }
 
 export type ConversationMessageMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   conversationId?: Prisma.SortOrder
+  childId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   source?: Prisma.SortOrder
   why?: Prisma.SortOrder
+  attachments?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  pending?: Prisma.SortOrder
+  pendingClaimedAt?: Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
 }
 
 export type ConversationMessageMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   conversationId?: Prisma.SortOrder
+  childId?: Prisma.SortOrder
   role?: Prisma.SortOrder
   content?: Prisma.SortOrder
   source?: Prisma.SortOrder
   why?: Prisma.SortOrder
+  attachments?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
+  pending?: Prisma.SortOrder
+  pendingClaimedAt?: Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
+}
+
+export type ConversationMessageSumOrderByAggregateInput = {
+  pending?: Prisma.SortOrder
+  screenPending?: Prisma.SortOrder
+}
+
+export type ConversationMessageCreateNestedManyWithoutChildInput = {
+  create?: Prisma.XOR<Prisma.ConversationMessageCreateWithoutChildInput, Prisma.ConversationMessageUncheckedCreateWithoutChildInput> | Prisma.ConversationMessageCreateWithoutChildInput[] | Prisma.ConversationMessageUncheckedCreateWithoutChildInput[]
+  connectOrCreate?: Prisma.ConversationMessageCreateOrConnectWithoutChildInput | Prisma.ConversationMessageCreateOrConnectWithoutChildInput[]
+  createMany?: Prisma.ConversationMessageCreateManyChildInputEnvelope
+  connect?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+}
+
+export type ConversationMessageUncheckedCreateNestedManyWithoutChildInput = {
+  create?: Prisma.XOR<Prisma.ConversationMessageCreateWithoutChildInput, Prisma.ConversationMessageUncheckedCreateWithoutChildInput> | Prisma.ConversationMessageCreateWithoutChildInput[] | Prisma.ConversationMessageUncheckedCreateWithoutChildInput[]
+  connectOrCreate?: Prisma.ConversationMessageCreateOrConnectWithoutChildInput | Prisma.ConversationMessageCreateOrConnectWithoutChildInput[]
+  createMany?: Prisma.ConversationMessageCreateManyChildInputEnvelope
+  connect?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+}
+
+export type ConversationMessageUpdateManyWithoutChildNestedInput = {
+  create?: Prisma.XOR<Prisma.ConversationMessageCreateWithoutChildInput, Prisma.ConversationMessageUncheckedCreateWithoutChildInput> | Prisma.ConversationMessageCreateWithoutChildInput[] | Prisma.ConversationMessageUncheckedCreateWithoutChildInput[]
+  connectOrCreate?: Prisma.ConversationMessageCreateOrConnectWithoutChildInput | Prisma.ConversationMessageCreateOrConnectWithoutChildInput[]
+  upsert?: Prisma.ConversationMessageUpsertWithWhereUniqueWithoutChildInput | Prisma.ConversationMessageUpsertWithWhereUniqueWithoutChildInput[]
+  createMany?: Prisma.ConversationMessageCreateManyChildInputEnvelope
+  set?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  disconnect?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  delete?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  connect?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  update?: Prisma.ConversationMessageUpdateWithWhereUniqueWithoutChildInput | Prisma.ConversationMessageUpdateWithWhereUniqueWithoutChildInput[]
+  updateMany?: Prisma.ConversationMessageUpdateManyWithWhereWithoutChildInput | Prisma.ConversationMessageUpdateManyWithWhereWithoutChildInput[]
+  deleteMany?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
+}
+
+export type ConversationMessageUncheckedUpdateManyWithoutChildNestedInput = {
+  create?: Prisma.XOR<Prisma.ConversationMessageCreateWithoutChildInput, Prisma.ConversationMessageUncheckedCreateWithoutChildInput> | Prisma.ConversationMessageCreateWithoutChildInput[] | Prisma.ConversationMessageUncheckedCreateWithoutChildInput[]
+  connectOrCreate?: Prisma.ConversationMessageCreateOrConnectWithoutChildInput | Prisma.ConversationMessageCreateOrConnectWithoutChildInput[]
+  upsert?: Prisma.ConversationMessageUpsertWithWhereUniqueWithoutChildInput | Prisma.ConversationMessageUpsertWithWhereUniqueWithoutChildInput[]
+  createMany?: Prisma.ConversationMessageCreateManyChildInputEnvelope
+  set?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  disconnect?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  delete?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  connect?: Prisma.ConversationMessageWhereUniqueInput | Prisma.ConversationMessageWhereUniqueInput[]
+  update?: Prisma.ConversationMessageUpdateWithWhereUniqueWithoutChildInput | Prisma.ConversationMessageUpdateWithWhereUniqueWithoutChildInput[]
+  updateMany?: Prisma.ConversationMessageUpdateManyWithWhereWithoutChildInput | Prisma.ConversationMessageUpdateManyWithWhereWithoutChildInput[]
+  deleteMany?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
 }
 
 export type ConversationMessageCreateNestedManyWithoutConversationInput = {
@@ -403,22 +629,108 @@ export type ConversationMessageUncheckedUpdateManyWithoutConversationNestedInput
   deleteMany?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
 }
 
+export type ConversationMessageCreateWithoutChildInput = {
+  id: string
+  role: string
+  content: string
+  source?: string | null
+  why?: string | null
+  attachments?: string | null
+  createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
+  conversation: Prisma.ConversationCreateNestedOneWithoutMessagesInput
+}
+
+export type ConversationMessageUncheckedCreateWithoutChildInput = {
+  id: string
+  conversationId: string
+  role: string
+  content: string
+  source?: string | null
+  why?: string | null
+  attachments?: string | null
+  createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
+}
+
+export type ConversationMessageCreateOrConnectWithoutChildInput = {
+  where: Prisma.ConversationMessageWhereUniqueInput
+  create: Prisma.XOR<Prisma.ConversationMessageCreateWithoutChildInput, Prisma.ConversationMessageUncheckedCreateWithoutChildInput>
+}
+
+export type ConversationMessageCreateManyChildInputEnvelope = {
+  data: Prisma.ConversationMessageCreateManyChildInput | Prisma.ConversationMessageCreateManyChildInput[]
+}
+
+export type ConversationMessageUpsertWithWhereUniqueWithoutChildInput = {
+  where: Prisma.ConversationMessageWhereUniqueInput
+  update: Prisma.XOR<Prisma.ConversationMessageUpdateWithoutChildInput, Prisma.ConversationMessageUncheckedUpdateWithoutChildInput>
+  create: Prisma.XOR<Prisma.ConversationMessageCreateWithoutChildInput, Prisma.ConversationMessageUncheckedCreateWithoutChildInput>
+}
+
+export type ConversationMessageUpdateWithWhereUniqueWithoutChildInput = {
+  where: Prisma.ConversationMessageWhereUniqueInput
+  data: Prisma.XOR<Prisma.ConversationMessageUpdateWithoutChildInput, Prisma.ConversationMessageUncheckedUpdateWithoutChildInput>
+}
+
+export type ConversationMessageUpdateManyWithWhereWithoutChildInput = {
+  where: Prisma.ConversationMessageScalarWhereInput
+  data: Prisma.XOR<Prisma.ConversationMessageUpdateManyMutationInput, Prisma.ConversationMessageUncheckedUpdateManyWithoutChildInput>
+}
+
+export type ConversationMessageScalarWhereInput = {
+  AND?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
+  OR?: Prisma.ConversationMessageScalarWhereInput[]
+  NOT?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
+  id?: Prisma.StringFilter<"ConversationMessage"> | string
+  conversationId?: Prisma.StringFilter<"ConversationMessage"> | string
+  childId?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
+  role?: Prisma.StringFilter<"ConversationMessage"> | string
+  content?: Prisma.StringFilter<"ConversationMessage"> | string
+  source?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
+  why?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
+  attachments?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
+  createdAt?: Prisma.DateTimeFilter<"ConversationMessage"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"ConversationMessage"> | Date | string | null
+  pending?: Prisma.IntFilter<"ConversationMessage"> | number
+  pendingClaimedAt?: Prisma.DateTimeNullableFilter<"ConversationMessage"> | Date | string | null
+  screenPending?: Prisma.IntFilter<"ConversationMessage"> | number
+}
+
 export type ConversationMessageCreateWithoutConversationInput = {
   id: string
   role: string
   content: string
   source?: string | null
   why?: string | null
+  attachments?: string | null
   createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
+  child?: Prisma.ChildCreateNestedOneWithoutConversationMessagesInput
 }
 
 export type ConversationMessageUncheckedCreateWithoutConversationInput = {
   id: string
+  childId?: string | null
   role: string
   content: string
   source?: string | null
   why?: string | null
+  attachments?: string | null
   createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
 }
 
 export type ConversationMessageCreateOrConnectWithoutConversationInput = {
@@ -446,26 +758,79 @@ export type ConversationMessageUpdateManyWithWhereWithoutConversationInput = {
   data: Prisma.XOR<Prisma.ConversationMessageUpdateManyMutationInput, Prisma.ConversationMessageUncheckedUpdateManyWithoutConversationInput>
 }
 
-export type ConversationMessageScalarWhereInput = {
-  AND?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
-  OR?: Prisma.ConversationMessageScalarWhereInput[]
-  NOT?: Prisma.ConversationMessageScalarWhereInput | Prisma.ConversationMessageScalarWhereInput[]
-  id?: Prisma.StringFilter<"ConversationMessage"> | string
-  conversationId?: Prisma.StringFilter<"ConversationMessage"> | string
-  role?: Prisma.StringFilter<"ConversationMessage"> | string
-  content?: Prisma.StringFilter<"ConversationMessage"> | string
-  source?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
-  why?: Prisma.StringNullableFilter<"ConversationMessage"> | string | null
-  createdAt?: Prisma.DateTimeFilter<"ConversationMessage"> | Date | string
-}
-
-export type ConversationMessageCreateManyConversationInput = {
+export type ConversationMessageCreateManyChildInput = {
   id: string
+  conversationId: string
   role: string
   content: string
   source?: string | null
   why?: string | null
+  attachments?: string | null
   createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
+}
+
+export type ConversationMessageUpdateWithoutChildInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
+  conversation?: Prisma.ConversationUpdateOneRequiredWithoutMessagesNestedInput
+}
+
+export type ConversationMessageUncheckedUpdateWithoutChildInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  conversationId?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
+}
+
+export type ConversationMessageUncheckedUpdateManyWithoutChildInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  conversationId?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  content?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
+}
+
+export type ConversationMessageCreateManyConversationInput = {
+  id: string
+  childId?: string | null
+  role: string
+  content: string
+  source?: string | null
+  why?: string | null
+  attachments?: string | null
+  createdAt: Date | string
+  archivedAt?: Date | string | null
+  pending?: number
+  pendingClaimedAt?: Date | string | null
+  screenPending?: number
 }
 
 export type ConversationMessageUpdateWithoutConversationInput = {
@@ -474,25 +839,43 @@ export type ConversationMessageUpdateWithoutConversationInput = {
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
+  child?: Prisma.ChildUpdateOneWithoutConversationMessagesNestedInput
 }
 
 export type ConversationMessageUncheckedUpdateWithoutConversationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  childId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ConversationMessageUncheckedUpdateManyWithoutConversationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  childId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   role?: Prisma.StringFieldUpdateOperationsInput | string
   content?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   why?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachments?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  pending?: Prisma.IntFieldUpdateOperationsInput | number
+  pendingClaimedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  screenPending?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 
@@ -500,70 +883,121 @@ export type ConversationMessageUncheckedUpdateManyWithoutConversationInput = {
 export type ConversationMessageSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   conversationId?: boolean
+  childId?: boolean
   role?: boolean
   content?: boolean
   source?: boolean
   why?: boolean
+  attachments?: boolean
   createdAt?: boolean
+  archivedAt?: boolean
+  pending?: boolean
+  pendingClaimedAt?: boolean
+  screenPending?: boolean
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
+  child?: boolean | Prisma.ConversationMessage$childArgs<ExtArgs>
 }, ExtArgs["result"]["conversationMessage"]>
 
 export type ConversationMessageSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   conversationId?: boolean
+  childId?: boolean
   role?: boolean
   content?: boolean
   source?: boolean
   why?: boolean
+  attachments?: boolean
   createdAt?: boolean
+  archivedAt?: boolean
+  pending?: boolean
+  pendingClaimedAt?: boolean
+  screenPending?: boolean
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
+  child?: boolean | Prisma.ConversationMessage$childArgs<ExtArgs>
 }, ExtArgs["result"]["conversationMessage"]>
 
 export type ConversationMessageSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   conversationId?: boolean
+  childId?: boolean
   role?: boolean
   content?: boolean
   source?: boolean
   why?: boolean
+  attachments?: boolean
   createdAt?: boolean
+  archivedAt?: boolean
+  pending?: boolean
+  pendingClaimedAt?: boolean
+  screenPending?: boolean
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
+  child?: boolean | Prisma.ConversationMessage$childArgs<ExtArgs>
 }, ExtArgs["result"]["conversationMessage"]>
 
 export type ConversationMessageSelectScalar = {
   id?: boolean
   conversationId?: boolean
+  childId?: boolean
   role?: boolean
   content?: boolean
   source?: boolean
   why?: boolean
+  attachments?: boolean
   createdAt?: boolean
+  archivedAt?: boolean
+  pending?: boolean
+  pendingClaimedAt?: boolean
+  screenPending?: boolean
 }
 
-export type ConversationMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversationId" | "role" | "content" | "source" | "why" | "createdAt", ExtArgs["result"]["conversationMessage"]>
+export type ConversationMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversationId" | "childId" | "role" | "content" | "source" | "why" | "attachments" | "createdAt" | "archivedAt" | "pending" | "pendingClaimedAt" | "screenPending", ExtArgs["result"]["conversationMessage"]>
 export type ConversationMessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
+  child?: boolean | Prisma.ConversationMessage$childArgs<ExtArgs>
 }
 export type ConversationMessageIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
+  child?: boolean | Prisma.ConversationMessage$childArgs<ExtArgs>
 }
 export type ConversationMessageIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
+  child?: boolean | Prisma.ConversationMessage$childArgs<ExtArgs>
 }
 
 export type $ConversationMessagePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ConversationMessage"
   objects: {
     conversation: Prisma.$ConversationPayload<ExtArgs>
+    child: Prisma.$ChildPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     conversationId: string
+    /**
+     * The child this message was about, when that was clear. Null for general talk.
+     */
+    childId: string | null
     role: string
     content: string
     source: string | null
     why: string | null
+    attachments: string | null
     createdAt: Date
+    /**
+     * *
+     *    * Set when the chat is archived; every message archived together shares one value, which identifies that past chat.
+     */
+    archivedAt: Date | null
+    /**
+     * *
+     *    * 0 answered, 1 waiting for the model, 2 being processed. created_at is when the parent wrote it.
+     */
+    pending: number
+    pendingClaimedAt: Date | null
+    /**
+     * 1 when screening could not run and should be retried by the job.
+     */
+    screenPending: number
   }, ExtArgs["result"]["conversationMessage"]>
   composites: {}
 }
@@ -959,6 +1393,7 @@ readonly fields: ConversationMessageFieldRefs;
 export interface Prisma__ConversationMessageClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   conversation<T extends Prisma.ConversationDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConversationDefaultArgs<ExtArgs>>): Prisma.Prisma__ConversationClient<runtime.Types.Result.GetResult<Prisma.$ConversationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  child<T extends Prisma.ConversationMessage$childArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConversationMessage$childArgs<ExtArgs>>): Prisma.Prisma__ChildClient<runtime.Types.Result.GetResult<Prisma.$ChildPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -990,11 +1425,17 @@ export interface Prisma__ConversationMessageClient<T, Null = never, ExtArgs exte
 export interface ConversationMessageFieldRefs {
   readonly id: Prisma.FieldRef<"ConversationMessage", 'String'>
   readonly conversationId: Prisma.FieldRef<"ConversationMessage", 'String'>
+  readonly childId: Prisma.FieldRef<"ConversationMessage", 'String'>
   readonly role: Prisma.FieldRef<"ConversationMessage", 'String'>
   readonly content: Prisma.FieldRef<"ConversationMessage", 'String'>
   readonly source: Prisma.FieldRef<"ConversationMessage", 'String'>
   readonly why: Prisma.FieldRef<"ConversationMessage", 'String'>
+  readonly attachments: Prisma.FieldRef<"ConversationMessage", 'String'>
   readonly createdAt: Prisma.FieldRef<"ConversationMessage", 'DateTime'>
+  readonly archivedAt: Prisma.FieldRef<"ConversationMessage", 'DateTime'>
+  readonly pending: Prisma.FieldRef<"ConversationMessage", 'Int'>
+  readonly pendingClaimedAt: Prisma.FieldRef<"ConversationMessage", 'DateTime'>
+  readonly screenPending: Prisma.FieldRef<"ConversationMessage", 'Int'>
 }
     
 
@@ -1391,6 +1832,25 @@ export type ConversationMessageDeleteManyArgs<ExtArgs extends runtime.Types.Exte
    * Limit how many ConversationMessages to delete.
    */
   limit?: number
+}
+
+/**
+ * ConversationMessage.child
+ */
+export type ConversationMessage$childArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Child
+   */
+  select?: Prisma.ChildSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Child
+   */
+  omit?: Prisma.ChildOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ChildInclude<ExtArgs> | null
+  where?: Prisma.ChildWhereInput
 }
 
 /**

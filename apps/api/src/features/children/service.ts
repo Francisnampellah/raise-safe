@@ -1,10 +1,10 @@
 import type { DatabaseClient } from '../../lib/prisma';
 
-const childSelect = { id: true, name: true, age: true, interests: true, challenges: true, goals: true, createdAt: true } as const;
+const childSelect = { id: true, name: true, age: true, gender: true, interests: true, challenges: true, goals: true, createdAt: true } as const;
 
-export type ChildInput = { name: string; age?: number; interests?: string; challenges?: string; goals?: string };
-export type ChildUpdate = { name?: string; age?: number | null; interests?: string | null; challenges?: string | null; goals?: string | null };
-export type FeedbackInput = { status: string; note?: string };
+export type ChildInput = { name: string; age?: number; gender?: string; interests?: string; challenges?: string; goals?: string };
+export type ChildUpdate = { name?: string; age?: number | null; gender?: string | null; interests?: string | null; challenges?: string | null; goals?: string | null };
+export type FeedbackInput = { status: string; note?: string; planId?: string };
 export type CheckInInput = { wins?: string; challenge?: string; nextStep?: string };
 export type ChildProgress = {
   activityUpdates: number;
@@ -23,18 +23,19 @@ export async function findOwnedChild(db: DatabaseClient, userId: string, childId
   return db.child.findFirst({ where: { id: childId, userId }, select: { id: true } });
 }
 
-export async function getGuidanceProfile(db: DatabaseClient, userId: string, childId: string) {
-  return db.child.findFirst({ where: { id: childId, userId }, select: { name: true, age: true, interests: true, challenges: true, goals: true } });
-}
-
 export async function listActivityFeedback(db: DatabaseClient, userId: string, childId: string) {
   if (!(await findOwnedChild(db, userId, childId))) return null;
-  return db.activityFeedback.findMany({ where: { childId, userId }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, status: true, note: true, createdAt: true } });
+  return db.activityFeedback.findMany({ where: { childId, userId }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, status: true, note: true, planId: true, createdAt: true } });
 }
 
 export async function createActivityFeedback(db: DatabaseClient, userId: string, childId: string, input: FeedbackInput) {
   if (!(await findOwnedChild(db, userId, childId))) return null;
-  return db.activityFeedback.create({ data: { id: crypto.randomUUID(), userId, childId, ...input, createdAt: new Date() }, select: { id: true, status: true, note: true, createdAt: true } });
+  // A plan id from another family, or a plan that no longer exists, is simply not linked.
+  const planId = input.planId && (await db.plan.findFirst({ where: { id: input.planId, userId, childId }, select: { id: true } })) ? input.planId : null;
+  return db.activityFeedback.create({
+    data: { id: crypto.randomUUID(), userId, childId, status: input.status, note: input.note, planId, createdAt: new Date() },
+    select: { id: true, status: true, note: true, planId: true, createdAt: true },
+  });
 }
 
 export async function listCheckIns(db: DatabaseClient, d1: D1Database, userId: string, childId: string) {

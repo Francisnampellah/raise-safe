@@ -1,0 +1,11 @@
+> Neema has been crying all week  [about Neema]
+  behaviors: [{"child":"Neema","label":"crying","status":"ongoing","note":"Crying on most days this past week."}]
+  memory: null
+
+> Neema is much better now, she stopped crying and sleeps well  [about Neema]
+  behaviors: [{"child":"Neema","label":"crying","status":"resolved","note":"Crying stopped; Neema now sleeps well."}]
+  memory: {"category":"routine","note":"Crying resolved; Neema now sleeps well.","child":"Neema"}
+
+> Is it normal that Zuri hits her brother when she is tired?  [about Zuri]
+  behaviors: [{"child":"Zuri","label":"hitting brother when tired","status":"ongoing","note":"Hitting brother occurs when Zuri is tired; described as a recurring pattern related to fatigue."}]
+  memory: null

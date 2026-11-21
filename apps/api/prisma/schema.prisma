@@ -11,14 +11,30 @@ datasource db {
 }
 
 model User {
-  id           String    @id
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  createdAt    DateTime  @map("created_at")
-  sessions     Session[]
-  children     Child[]
-  activityFeedback ActivityFeedback[]
-  conversations Conversation[]
+  id                 String                    @id
+  email              String                    @unique
+  passwordHash       String                    @map("password_hash")
+  /**
+   * 'en' or 'sw'; used for reminder emails and as the default reply language.
+   */
+  language           String                    @default("en")
+  /// normal | light | off: how often the coach may start a conversation.
+  nudgeRhythm        String                    @default("normal") @map("nudge_rhythm")
+  createdAt          DateTime                  @map("created_at")
+  sessions           Session[]
+  children           Child[]
+  activityFeedback   ActivityFeedback[]
+  conversations      Conversation[]
+  memories           ChildMemory[]
+  behaviors          ChildBehavior[]
+  checkIns           WeeklyCheckIn[]
+  plans              Plan[]
+  pendingActions     PendingAction[]
+  pushTokens         PushToken[]
+  nudges             Nudge[]
+  milestones         MilestoneRecord[]
+  supportRequests    SupportRequest[]
+  reminderPreference WeeklyReminderPreference?
 
   @@map("users")
 }
@@ -37,17 +53,24 @@ model Session {
 }
 
 model Child {
-  id         String   @id
-  userId     String   @map("user_id")
-  name       String
-  age        Int?
-  interests  String?
-  challenges String?
-  goals      String?
-  createdAt  DateTime @map("created_at")
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  activityFeedback ActivityFeedback[]
-  conversations Conversation[]
+  id                   String                @id
+  userId               String                @map("user_id")
+  name                 String
+  age                  Int?
+  gender               String?
+  interests            String?
+  challenges           String?
+  goals                String?
+  createdAt            DateTime              @map("created_at")
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityFeedback     ActivityFeedback[]
+  conversationMessages ConversationMessage[]
+  memories             ChildMemory[]
+  behaviors            ChildBehavior[]
+  checkIns             WeeklyCheckIn[]
+  plans                Plan[]
+  nudges               Nudge[]
+  milestones           MilestoneRecord[]
 
   @@index([userId], map: "idx_children_user_id")
   @@map("children")
@@ -59,40 +82,324 @@ model ActivityFeedback {
   childId   String   @map("child_id")
   status    String
   note      String?
+  /**
+   * The plan this outcome is about; empty for older rows.
+   */
+  planId    String?  @map("plan_id")
   createdAt DateTime @map("created_at")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  plan      Plan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
 
+  @@index([planId], map: "idx_activity_feedback_plan")
   @@index([childId, createdAt], map: "idx_activity_feedback_child_created_at")
   @@index([userId, childId], map: "idx_activity_feedback_user_child")
   @@map("activity_feedback")
 }
 
 model Conversation {
-  id        String                @id
-  userId    String                @map("user_id")
-  childId   String                @map("child_id")
-  createdAt DateTime              @map("created_at")
-  updatedAt DateTime              @map("updated_at")
-  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  child     Child                 @relation(fields: [childId], references: [id], onDelete: Cascade)
-  messages  ConversationMessage[]
+  id                 String                @id
+  userId             String                @map("user_id")
+  createdAt          DateTime              @map("created_at")
+  updatedAt          DateTime              @map("updated_at")
+  summary            String?
+  summarizedMessages Int                   @default(0) @map("summarized_messages")
+  user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages           ConversationMessage[]
 
-  @@unique([userId, childId])
-  @@index([userId, childId], map: "idx_conversations_user_child")
+  @@unique([userId])
   @@map("conversations")
 }
 
 model ConversationMessage {
-  id             String       @id
-  conversationId String       @map("conversation_id")
-  role           String
-  content        String
-  source         String?
-  why            String?
-  createdAt      DateTime     @map("created_at")
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  id               String       @id
+  conversationId   String       @map("conversation_id")
+  /// The child this message was about, when that was clear. Null for general talk.
+  childId          String?      @map("child_id")
+  role             String
+  content          String
+  source           String?
+  why              String?
+  attachments      String?
+  createdAt        DateTime     @map("created_at")
+  /**
+   * Set when the chat is archived; every message archived together shares one value, which identifies that past chat.
+   */
+  archivedAt       DateTime?    @map("archived_at")
+  /**
+   * 0 answered, 1 waiting for the model, 2 being processed. created_at is when the parent wrote it.
+   */
+  pending          Int          @default(0)
+  pendingClaimedAt DateTime?    @map("pending_claimed_at")
+  /// 1 when screening could not run and should be retried by the job.
+  screenPending    Int          @default(0) @map("screen_pending")
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  child            Child?       @relation(fields: [childId], references: [id], onDelete: SetNull)
 
+  @@index([pending, createdAt], map: "idx_conversation_messages_pending")
+  @@index([screenPending, createdAt], map: "idx_conversation_messages_screen_pending")
   @@index([conversationId, createdAt], map: "idx_conversation_messages_conversation_created_at")
   @@map("conversation_messages")
+}
+
+/// A lasting fact about a child: a preference, strength, routine or strategy that works.
+model ChildMemory {
+  id        String   @id
+  userId    String   @map("user_id")
+  childId   String   @map("child_id")
+  /// preference | strength | routine | strategy
+  category  String
+  note      String
+  createdAt DateTime @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@index([childId, createdAt], map: "idx_child_memories_child_created")
+  @@map("child_memories")
+}
+
+/// A recurring behaviour pattern, tracked over time through BehaviorEvent rows.
+model ChildBehavior {
+  id          String          @id
+  userId      String          @map("user_id")
+  childId     String          @map("child_id")
+  label       String
+  /// emerging | ongoing | improving | resolved
+  status      String
+  note        String?
+  mentions    Int             @default(1)
+  firstSeenAt DateTime        @map("first_seen_at")
+  updatedAt   DateTime        @map("updated_at")
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child       Child           @relation(fields: [childId], references: [id], onDelete: Cascade)
+  events      BehaviorEvent[]
+
+  @@index([childId, updatedAt], map: "idx_child_behaviors_child")
+  @@map("child_behaviors")
+}
+
+model BehaviorEvent {
+  id         String        @id
+  behaviorId String        @map("behavior_id")
+  status     String
+  note       String?
+  createdAt  DateTime      @map("created_at")
+  behavior   ChildBehavior @relation(fields: [behaviorId], references: [id], onDelete: Cascade)
+
+  @@index([behaviorId, createdAt], map: "idx_behavior_events_behavior")
+  @@map("behavior_events")
+}
+
+model WeeklyCheckIn {
+  id        String   @id
+  userId    String   @map("user_id")
+  childId   String   @map("child_id")
+  wins      String?
+  challenge String?
+  nextStep  String?  @map("next_step")
+  createdAt DateTime @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@index([childId, createdAt], map: "idx_weekly_check_ins_child_created")
+  @@map("weekly_check_ins")
+}
+
+model WeeklyReminderPreference {
+  userId     String    @id @map("user_id")
+  enabled    Boolean   @default(false)
+  /// 0 = Sunday
+  weekday    Int       @default(1)
+  hour       Int       @default(8)
+  timezone   String    @default("UTC")
+  lastSentAt DateTime? @map("last_sent_at")
+  updatedAt  DateTime  @map("updated_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([enabled], map: "idx_weekly_reminder_preferences_enabled")
+  @@map("weekly_reminder_preferences")
+}
+
+model SupportRequest {
+  id        String   @id
+  userId    String   @map("user_id")
+  message   String
+  /// open | delivery_pending
+  status    String   @default("open")
+  createdAt DateTime @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "idx_support_requests_user_created")
+  @@map("support_requests")
+}
+
+/// One-time sign-in codes. Keyed by email because the account may not exist yet.
+model EmailAuthCode {
+  id         String    @id
+  email      String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @map("created_at")
+
+  @@index([email, createdAt], map: "idx_email_auth_codes_email_created")
+  @@map("email_auth_codes")
+}
+
+/// A plan for a child's day, stored so the coach can read it, any device can show it, and it can be rated.
+model Plan {
+  id                  String             @id
+  userId              String             @map("user_id")
+  childId             String             @map("child_id")
+  /// The parent's own calendar day, YYYY-MM-DD.
+  dateKey             String             @map("date_key")
+  /// coach | chat | template
+  source              String
+  language            String             @default("en")
+  dailyFocus          String             @map("daily_focus")
+  activity            String
+  conversationStarter String             @map("conversation_starter")
+  reflection          String
+  safetyNote          String             @map("safety_note")
+  activityKey         String?            @map("activity_key")
+  /// calm | empathy | curiosity ... the aim of the library activity used.
+  aim                 String?
+  createdAt           DateTime           @map("created_at")
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child               Child              @relation(fields: [childId], references: [id], onDelete: Cascade)
+  feedback            ActivityFeedback[]
+  nudges              Nudge[]
+
+  @@index([childId, createdAt], map: "idx_plans_child_created")
+  @@index([userId, createdAt], map: "idx_plans_user_created")
+  @@map("plans")
+}
+
+/// Fixed-window counters for per-IP limits (sign-in codes, chat).
+model RateLimit {
+  key         String
+  windowStart String @map("window_start")
+  count       Int    @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart], map: "idx_rate_limits_window")
+  @@map("rate_limits")
+}
+
+/// A destructive request awaiting the parent's confirmation in a later message.
+model PendingAction {
+  id         String    @id
+  userId     String    @map("user_id")
+  /// delete_child | delete_memory | clear_coach_notes
+  kind       String
+  payload    String
+  summary    String
+  createdAt  DateTime  @map("created_at")
+  expiresAt  DateTime  @map("expires_at")
+  resolvedAt DateTime? @map("resolved_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "idx_pending_actions_user")
+  @@map("pending_actions")
+}
+
+/// Library of activities plans are built from. The model adapts the wording; it does not invent activities.
+model Activity {
+  key             String
+  language        String @default("en")
+  aim             String
+  title           String
+  description     String
+  ageMin          Int    @map("age_min")
+  ageMax          Int    @map("age_max")
+  durationMinutes Int    @map("duration_minutes")
+  materials       String @default("")
+  source          String
+  active          Int    @default(1)
+
+  @@id([key, language])
+  @@index([aim, ageMin, ageMax], map: "idx_activities_aim_age")
+  @@map("activities")
+}
+
+/// Paraphrased notes from reference sources, found by age band and topic words and shown to the coach when relevant.
+model KnowledgeNote {
+  key      String
+  language String @default("en")
+  source   String
+  ageMin   Int    @map("age_min")
+  ageMax   Int    @map("age_max")
+  topic    String
+  /// Lower-case words or word starts separated by |.
+  keywords String
+  note     String
+  /// 1 once a specialist has checked the note.
+  reviewed Int    @default(0)
+  active   Int    @default(1)
+
+  @@id([key, language])
+  @@index([ageMin, ageMax], map: "idx_knowledge_notes_age")
+  @@map("knowledge_notes")
+}
+
+/// One device that may receive push messages.
+model PushToken {
+  id         String    @id
+  userId     String    @map("user_id")
+  token      String    @unique
+  /// ios | android | other
+  platform   String
+  createdAt  DateTime  @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+  /// Set when the push service says the device is gone.
+  disabledAt DateTime? @map("disabled_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_push_tokens_user")
+  @@map("push_tokens")
+}
+
+/// A message the coach started (or a follow-up waiting for its time).
+model Nudge {
+  id        String    @id
+  userId    String    @map("user_id")
+  childId   String    @map("child_id")
+  /// followup | checkin | topic
+  kind      String
+  planId    String?   @map("plan_id")
+  /// scheduled | sent | skipped | expired
+  status    String    @default("scheduled")
+  dueAt     DateTime  @map("due_at")
+  sentAt    DateTime? @map("sent_at")
+  messageId String?   @map("message_id")
+  createdAt DateTime  @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child     Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  plan      Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([userId, sentAt], map: "idx_nudges_user_sent")
+  @@index([status, dueAt], map: "idx_nudges_due")
+  @@map("nudges")
+}
+
+/// What a parent said about one milestone for one child. The latest word; never a score or a diagnosis.
+model MilestoneRecord {
+  id           String   @id
+  userId       String   @map("user_id")
+  childId      String   @map("child_id")
+  milestoneKey String   @map("milestone_key")
+  /// achieved | not_yet | lost
+  status       String
+  note         String?
+  /// app | coach
+  source       String   @default("coach")
+  createdAt    DateTime @map("created_at")
+  updatedAt    DateTime @map("updated_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  child        Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@unique([childId, milestoneKey])
+  @@index([childId, updatedAt], map: "idx_milestone_records_child")
+  @@map("milestone_records")
 }

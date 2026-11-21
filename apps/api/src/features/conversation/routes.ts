@@ -1,70 +1,119 @@
 import { zValidator } from '@hono/zod-validator';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { requireSession } from '../auth/session';
 import type { DatabaseClient } from '../../lib/prisma';
-import { coachResponder, createConfiguredProvider } from './responder';
-import { createSafetyEscalationReply, isUrgentSafetyConcern } from '../safety/escalation';
+import { createAiRouter, type AiEnv } from '../ai/router';
+import type { SupportEnv } from '../support/service';
+import { archiveActive, archiveIfIdle, messageSelect, present } from './archive';
+import { handleParentMessage } from './entry';
+import { processPending } from './pending';
+import { limitByIp } from '../../lib/rateLimit';
+import { asLanguage } from '../../lib/language';
+
+/** Runs a task after the response where the Worker allows it; outside the Worker runtime it just starts it. */
+const deferrer = (c: { executionCtx: Pick<ExecutionContext, 'waitUntil'> }) => (task: Promise<unknown>) => {
+  try { c.executionCtx.waitUntil(task); } catch { void task; }
+};
 
 const childIdSchema = z.object({ id: z.string().uuid() });
-const messageSchema = z.object({ message: z.string().trim().min(1).max(1000) });
+const messageSchema = z.object({ message: z.string().trim().min(1).max(1000), language: z.enum(['en', 'sw']).optional(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
+const archivedSchema = z.object({ archivedAt: z.string().datetime() });
 
-type ConversationContext = { Bindings: { DB: D1Database; AI: Ai; AI_PROVIDER?: string; AI_MODEL?: string }; Variables: { userId: string; prisma: DatabaseClient } };
+type ConversationContext = { Bindings: { DB: D1Database } & AiEnv & SupportEnv; Variables: { userId: string; prisma: DatabaseClient } };
+type Ctx = Context<ConversationContext>;
 
 export const conversationRoutes = new Hono<ConversationContext>();
 conversationRoutes.use('*', requireSession);
 
-conversationRoutes.get('/:id/conversation', zValidator('param', childIdSchema), async (c) => {
-  const { id: childId } = c.req.valid('param');
+/*
+ * The chat is one for the whole family. The coach works out which child each message is about, so the parent never
+ * picks one. The older per-child paths still work for older app versions and mean the same chat.
+ */
+const ownsAnyChild = async (c: Ctx) => (await c.get('prisma').child.count({ where: { userId: c.get('userId') } })) > 0;
+const ownsChild = async (c: Ctx, childId: string) => Boolean(await c.get('prisma').child.findFirst({ where: { id: childId, userId: c.get('userId') }, select: { id: true } }));
+const noChild = (c: Ctx) => c.json({ error: 'Child profile not found' }, 404);
+
+async function getConversation(c: Ctx) {
   const userId = c.get('userId');
-  const child = await c.get('prisma').child.findFirst({ where: { id: childId, userId }, select: { id: true } });
-  if (!child) return c.json({ error: 'Child profile not found' }, 404);
-
-  const conversation = await c.get('prisma').conversation.findUnique({
-    where: { userId_childId: { userId, childId } },
-    select: {
-      id: true,
-      messages: { orderBy: { createdAt: 'asc' }, take: 100, select: { id: true, role: true, content: true, source: true, why: true, createdAt: true } },
-    },
-  });
-  return c.json({ conversation: conversation ?? { id: null, messages: [] } });
-});
-
-conversationRoutes.post('/:id/conversation/messages', zValidator('param', childIdSchema), zValidator('json', messageSchema), async (c) => {
-  const { id: childId } = c.req.valid('param');
-  const { message } = c.req.valid('json');
-  const userId = c.get('userId');
-  const child = await c.get('prisma').child.findFirst({
-    where: { id: childId, userId },
-    select: { id: true, name: true, age: true, interests: true, challenges: true, goals: true },
-  });
-  if (!child) return c.json({ error: 'Child profile not found' }, 404);
-
   const db = c.get('prisma');
-  const now = new Date();
-  const conversation = await db.conversation.upsert({
-    where: { userId_childId: { userId, childId } },
-    create: { id: crypto.randomUUID(), userId, childId, createdAt: now, updatedAt: now },
-    update: { updatedAt: now },
-    select: { id: true },
+  if (!(await ownsAnyChild(c))) return noChild(c);
+  const existing = await db.conversation.findUnique({ where: { userId }, select: { id: true, summary: true, summarizedMessages: true } });
+  if (existing) await archiveIfIdle(db, existing, deferrer(c));
+  const conversation = await db.conversation.findUnique({
+    where: { userId },
+    select: { id: true, messages: { where: { archivedAt: null }, orderBy: { createdAt: 'asc' }, take: 100, select: messageSelect } },
   });
-  const latestFeedback = await db.activityFeedback.findFirst({
-    where: { userId, childId }, orderBy: { createdAt: 'desc' }, select: { status: true, note: true },
+  // Opening the chat is a good moment to answer anything the coach could not reach earlier. The app polls to see the result.
+  if (conversation?.messages.some((message) => message.pending > 0)) {
+    deferrer(c)(processPending({ db, d1: c.env.DB, router: createAiRouter(c.env), defer: deferrer(c) }, { conversationId: conversation.id, limit: 3 }).catch(() => undefined));
+  }
+  return c.json({ conversation: conversation ? { ...conversation, messages: conversation.messages.map(present) } : { id: null, messages: [] } });
+}
+
+/** Starts a new chat. The current one is archived, not deleted, and the coach keeps a summary of it. */
+async function startNewChat(c: Ctx) {
+  const userId = c.get('userId');
+  const db = c.get('prisma');
+  if (!(await ownsAnyChild(c))) return noChild(c);
+  const conversation = await db.conversation.findUnique({ where: { userId }, select: { id: true, summary: true, summarizedMessages: true } });
+  if (conversation) await archiveActive(db, conversation, deferrer(c));
+  return c.json({ ok: true });
+}
+
+/** Past chats, newest first. A chat's id is the time it was archived. */
+async function listPastChats(c: Ctx) {
+  const rows = await c.get('prisma').conversationMessage.findMany({
+    where: { archivedAt: { not: null }, conversation: { userId: c.get('userId') } },
+    orderBy: { createdAt: 'asc' },
+    select: { role: true, content: true, createdAt: true, archivedAt: true },
   });
-  const reply = isUrgentSafetyConcern(message)
-    ? createSafetyEscalationReply()
-    : await coachResponder.reply(
-      message,
-      { ...child, ...(latestFeedback ? { latestFeedback } : {}) },
-      createConfiguredProvider({ provider: c.env.AI_PROVIDER, model: c.env.AI_MODEL }, c.env.AI),
-    );
-  const parentMessage = await db.conversationMessage.create({
-    data: { id: crypto.randomUUID(), conversationId: conversation.id, role: 'parent', content: message, createdAt: now },
-    select: { id: true, role: true, content: true, source: true, why: true, createdAt: true },
+  const chats = new Map<string, { id: string; startedAt: Date; messages: number; preview: string }>();
+  for (const row of rows) {
+    const id = row.archivedAt!.toISOString();
+    const chat = chats.get(id) ?? { id, startedAt: row.createdAt, messages: 0, preview: '' };
+    chat.messages += 1;
+    if (!chat.preview && row.role === 'parent') chat.preview = row.content.slice(0, 120);
+    chats.set(id, chat);
+  }
+  return c.json({ chats: [...chats.values()].sort((a, b) => b.id.localeCompare(a.id)).slice(0, 30) });
+}
+
+async function readPastChat(c: Ctx, archivedAt: string) {
+  const messages = await c.get('prisma').conversationMessage.findMany({
+    where: { archivedAt: new Date(archivedAt), conversation: { userId: c.get('userId') } },
+    orderBy: { createdAt: 'asc' },
+    take: 200,
+    select: messageSelect,
   });
-  const coachMessage = await db.conversationMessage.create({
-    data: { id: crypto.randomUUID(), conversationId: conversation.id, role: 'coach', content: reply.content, source: reply.source, why: reply.why, createdAt: new Date() },
-    select: { id: true, role: true, content: true, source: true, why: true, createdAt: true },
-  });
-  return c.json({ messages: [parentMessage, coachMessage] }, 201);
-});
+  return c.json({ messages: messages.map(present) });
+}
+
+async function sendMessage(c: Ctx, body: z.infer<typeof messageSchema>) {
+  const result = await handleParentMessage(
+    { db: c.get('prisma'), d1: c.env.DB, router: createAiRouter(c.env), defer: deferrer(c), supportEnv: c.env },
+    { userId: c.get('userId'), text: body.message, channel: 'app', languageHint: asLanguage(body.language), date: body.date },
+  );
+  if (result.kind === 'not_found') return noChild(c);
+  if (result.kind === 'rate_limited') return c.json({ error: 'You’ve sent a lot of messages in the last hour. Take a breather and try again soon.' }, 429);
+  return c.json({ messages: result.messages, language: result.language, notes: result.notes, pending: result.pending, resolvedPending: result.resolvedPending }, 201);
+}
+
+const limited = limitByIp('chat', 150, 3_600_000, 'Too many messages from this connection. Please try again soon.');
+
+/** The family chat: one conversation, no child to pick. */
+export const familyConversationRoutes = new Hono<ConversationContext>();
+familyConversationRoutes.use('*', requireSession);
+familyConversationRoutes.get('/', (c) => getConversation(c));
+familyConversationRoutes.post('/archive', (c) => startNewChat(c));
+familyConversationRoutes.get('/archive', (c) => listPastChats(c));
+familyConversationRoutes.get('/archive/:archivedAt', zValidator('param', archivedSchema), (c) => readPastChat(c, c.req.valid('param').archivedAt));
+familyConversationRoutes.post('/messages', limited, zValidator('json', messageSchema), (c) => sendMessage(c, c.req.valid('json')));
+
+/** Older app versions: the same chat, reached through a child's path. The child in the path decides nothing. */
+const legacy = zValidator('param', childIdSchema);
+conversationRoutes.get('/:id/conversation', legacy, async (c) => ((await ownsChild(c, c.req.valid('param').id)) ? getConversation(c) : noChild(c)));
+conversationRoutes.post('/:id/conversation/archive', legacy, async (c) => ((await ownsChild(c, c.req.valid('param').id)) ? startNewChat(c) : noChild(c)));
+conversationRoutes.get('/:id/conversation/archive', legacy, (c) => listPastChats(c));
+conversationRoutes.get('/:id/conversation/archive/:archivedAt', zValidator('param', z.object({ id: z.string().uuid(), archivedAt: z.string().datetime() })), (c) => readPastChat(c, c.req.valid('param').archivedAt));
+conversationRoutes.post('/:id/conversation/messages', limited, legacy, zValidator('json', messageSchema), async (c) => ((await ownsChild(c, c.req.valid('param').id)) ? sendMessage(c, c.req.valid('json')) : noChild(c)));

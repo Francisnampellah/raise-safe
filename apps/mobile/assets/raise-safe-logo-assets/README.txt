@@ -1,0 +1,1 @@
+Raise Safe symbol-only exploration based on the attached Harmony Care emblem. All lettering/tagline removed. Exact Raise Safe blue #0071DC, yellow #FFC220, navy #041E42, and cream #FFFAEF. PNG assets only; this is a visual trial, not final editable vector artwork. Inspect 29px variants before selecting.

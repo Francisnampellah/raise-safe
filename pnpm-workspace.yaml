@@ -9,3 +9,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   workerd: true
+
+minimumReleaseAgeExclude:
+  - react-native-safe-area-context@5.11.1

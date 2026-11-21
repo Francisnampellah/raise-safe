@@ -56,7 +56,22 @@ export const ModelName = {
   Child: 'Child',
   ActivityFeedback: 'ActivityFeedback',
   Conversation: 'Conversation',
-  ConversationMessage: 'ConversationMessage'
+  ConversationMessage: 'ConversationMessage',
+  ChildMemory: 'ChildMemory',
+  ChildBehavior: 'ChildBehavior',
+  BehaviorEvent: 'BehaviorEvent',
+  WeeklyCheckIn: 'WeeklyCheckIn',
+  WeeklyReminderPreference: 'WeeklyReminderPreference',
+  SupportRequest: 'SupportRequest',
+  EmailAuthCode: 'EmailAuthCode',
+  Plan: 'Plan',
+  RateLimit: 'RateLimit',
+  PendingAction: 'PendingAction',
+  Activity: 'Activity',
+  KnowledgeNote: 'KnowledgeNote',
+  PushToken: 'PushToken',
+  Nudge: 'Nudge',
+  MilestoneRecord: 'MilestoneRecord'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -76,6 +91,8 @@ export const UserScalarFieldEnum = {
   id: 'id',
   email: 'email',
   passwordHash: 'passwordHash',
+  language: 'language',
+  nudgeRhythm: 'nudgeRhythm',
   createdAt: 'createdAt'
 } as const
 
@@ -99,6 +116,7 @@ export const ChildScalarFieldEnum = {
   userId: 'userId',
   name: 'name',
   age: 'age',
+  gender: 'gender',
   interests: 'interests',
   challenges: 'challenges',
   goals: 'goals',
@@ -114,6 +132,7 @@ export const ActivityFeedbackScalarFieldEnum = {
   childId: 'childId',
   status: 'status',
   note: 'note',
+  planId: 'planId',
   createdAt: 'createdAt'
 } as const
 
@@ -123,9 +142,10 @@ export type ActivityFeedbackScalarFieldEnum = (typeof ActivityFeedbackScalarFiel
 export const ConversationScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
-  childId: 'childId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  summary: 'summary',
+  summarizedMessages: 'summarizedMessages'
 } as const
 
 export type ConversationScalarFieldEnum = (typeof ConversationScalarFieldEnum)[keyof typeof ConversationScalarFieldEnum]
@@ -134,14 +154,228 @@ export type ConversationScalarFieldEnum = (typeof ConversationScalarFieldEnum)[k
 export const ConversationMessageScalarFieldEnum = {
   id: 'id',
   conversationId: 'conversationId',
+  childId: 'childId',
   role: 'role',
   content: 'content',
   source: 'source',
   why: 'why',
-  createdAt: 'createdAt'
+  attachments: 'attachments',
+  createdAt: 'createdAt',
+  archivedAt: 'archivedAt',
+  pending: 'pending',
+  pendingClaimedAt: 'pendingClaimedAt',
+  screenPending: 'screenPending'
 } as const
 
 export type ConversationMessageScalarFieldEnum = (typeof ConversationMessageScalarFieldEnum)[keyof typeof ConversationMessageScalarFieldEnum]
+
+
+export const ChildMemoryScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  category: 'category',
+  note: 'note',
+  createdAt: 'createdAt'
+} as const
+
+export type ChildMemoryScalarFieldEnum = (typeof ChildMemoryScalarFieldEnum)[keyof typeof ChildMemoryScalarFieldEnum]
+
+
+export const ChildBehaviorScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  label: 'label',
+  status: 'status',
+  note: 'note',
+  mentions: 'mentions',
+  firstSeenAt: 'firstSeenAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ChildBehaviorScalarFieldEnum = (typeof ChildBehaviorScalarFieldEnum)[keyof typeof ChildBehaviorScalarFieldEnum]
+
+
+export const BehaviorEventScalarFieldEnum = {
+  id: 'id',
+  behaviorId: 'behaviorId',
+  status: 'status',
+  note: 'note',
+  createdAt: 'createdAt'
+} as const
+
+export type BehaviorEventScalarFieldEnum = (typeof BehaviorEventScalarFieldEnum)[keyof typeof BehaviorEventScalarFieldEnum]
+
+
+export const WeeklyCheckInScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  wins: 'wins',
+  challenge: 'challenge',
+  nextStep: 'nextStep',
+  createdAt: 'createdAt'
+} as const
+
+export type WeeklyCheckInScalarFieldEnum = (typeof WeeklyCheckInScalarFieldEnum)[keyof typeof WeeklyCheckInScalarFieldEnum]
+
+
+export const WeeklyReminderPreferenceScalarFieldEnum = {
+  userId: 'userId',
+  enabled: 'enabled',
+  weekday: 'weekday',
+  hour: 'hour',
+  timezone: 'timezone',
+  lastSentAt: 'lastSentAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WeeklyReminderPreferenceScalarFieldEnum = (typeof WeeklyReminderPreferenceScalarFieldEnum)[keyof typeof WeeklyReminderPreferenceScalarFieldEnum]
+
+
+export const SupportRequestScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  message: 'message',
+  status: 'status',
+  createdAt: 'createdAt'
+} as const
+
+export type SupportRequestScalarFieldEnum = (typeof SupportRequestScalarFieldEnum)[keyof typeof SupportRequestScalarFieldEnum]
+
+
+export const EmailAuthCodeScalarFieldEnum = {
+  id: 'id',
+  email: 'email',
+  codeHash: 'codeHash',
+  expiresAt: 'expiresAt',
+  attempts: 'attempts',
+  consumedAt: 'consumedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type EmailAuthCodeScalarFieldEnum = (typeof EmailAuthCodeScalarFieldEnum)[keyof typeof EmailAuthCodeScalarFieldEnum]
+
+
+export const PlanScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  dateKey: 'dateKey',
+  source: 'source',
+  language: 'language',
+  dailyFocus: 'dailyFocus',
+  activity: 'activity',
+  conversationStarter: 'conversationStarter',
+  reflection: 'reflection',
+  safetyNote: 'safetyNote',
+  activityKey: 'activityKey',
+  aim: 'aim',
+  createdAt: 'createdAt'
+} as const
+
+export type PlanScalarFieldEnum = (typeof PlanScalarFieldEnum)[keyof typeof PlanScalarFieldEnum]
+
+
+export const RateLimitScalarFieldEnum = {
+  key: 'key',
+  windowStart: 'windowStart',
+  count: 'count'
+} as const
+
+export type RateLimitScalarFieldEnum = (typeof RateLimitScalarFieldEnum)[keyof typeof RateLimitScalarFieldEnum]
+
+
+export const PendingActionScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  kind: 'kind',
+  payload: 'payload',
+  summary: 'summary',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  resolvedAt: 'resolvedAt'
+} as const
+
+export type PendingActionScalarFieldEnum = (typeof PendingActionScalarFieldEnum)[keyof typeof PendingActionScalarFieldEnum]
+
+
+export const ActivityScalarFieldEnum = {
+  key: 'key',
+  language: 'language',
+  aim: 'aim',
+  title: 'title',
+  description: 'description',
+  ageMin: 'ageMin',
+  ageMax: 'ageMax',
+  durationMinutes: 'durationMinutes',
+  materials: 'materials',
+  source: 'source',
+  active: 'active'
+} as const
+
+export type ActivityScalarFieldEnum = (typeof ActivityScalarFieldEnum)[keyof typeof ActivityScalarFieldEnum]
+
+
+export const KnowledgeNoteScalarFieldEnum = {
+  key: 'key',
+  language: 'language',
+  source: 'source',
+  ageMin: 'ageMin',
+  ageMax: 'ageMax',
+  topic: 'topic',
+  keywords: 'keywords',
+  note: 'note',
+  reviewed: 'reviewed',
+  active: 'active'
+} as const
+
+export type KnowledgeNoteScalarFieldEnum = (typeof KnowledgeNoteScalarFieldEnum)[keyof typeof KnowledgeNoteScalarFieldEnum]
+
+
+export const PushTokenScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  token: 'token',
+  platform: 'platform',
+  createdAt: 'createdAt',
+  lastUsedAt: 'lastUsedAt',
+  disabledAt: 'disabledAt'
+} as const
+
+export type PushTokenScalarFieldEnum = (typeof PushTokenScalarFieldEnum)[keyof typeof PushTokenScalarFieldEnum]
+
+
+export const NudgeScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  kind: 'kind',
+  planId: 'planId',
+  status: 'status',
+  dueAt: 'dueAt',
+  sentAt: 'sentAt',
+  messageId: 'messageId',
+  createdAt: 'createdAt'
+} as const
+
+export type NudgeScalarFieldEnum = (typeof NudgeScalarFieldEnum)[keyof typeof NudgeScalarFieldEnum]
+
+
+export const MilestoneRecordScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  childId: 'childId',
+  milestoneKey: 'milestoneKey',
+  status: 'status',
+  note: 'note',
+  source: 'source',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MilestoneRecordScalarFieldEnum = (typeof MilestoneRecordScalarFieldEnum)[keyof typeof MilestoneRecordScalarFieldEnum]
 
 
 export const SortOrder = {
