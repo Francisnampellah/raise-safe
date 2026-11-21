@@ -3,6 +3,7 @@ import { aimLine } from '../guidance/library';
 import { SYSTEM_PROMPT } from '../coach/persona';
 import type { ChildProgress } from '../children/service';
 import { developmentalStage } from '../development/stage';
+import { plainDashes } from '../../lib/text';
 import { languageName, type Language } from '../../lib/language';
 
 
@@ -344,7 +345,7 @@ export function describeDelay(minutes: number, language: Language): string {
 /** Tells the model its answer is late and how to handle that. */
 export function latenessGuidance(lateness: { minutes: number } | undefined, language: Language): string {
   if (!lateness) return '';
-  return `\n\nTHIS MESSAGE IS LATE. The parent wrote it ${describeDelay(lateness.minutes, language)}, and you could not answer until now because the service was unavailable. Open with one brief, warm apology for the delay, with no excuses and no technical detail. Then answer what you can from what they wrote. Then ask, in one short question, whether things are still the same or have changed. Keep it short.`;
+  return `\n\nTHIS MESSAGE IS LATE. The parent wrote it ${describeDelay(lateness.minutes, language)}, and you could not answer until now because the service was unavailable. Say sorry for the wait in a few words, with no excuses and no technical detail, then respond to what they actually wrote, the way a friend would who replied late. Match the size of their message. If it was only a greeting or small talk (for example "hi" or "hello"), reply with a short sorry and a greeting back, one short line, and nothing else: do not recap, do not ask how things are going with the child, and do not ask whether anything has changed. Only if they described a situation or asked something that may have moved on since, answer it and then, if it truly matters, ask whether it is still the same. Keep it short.`;
 }
 
 /** Tells the model a destructive request is waiting for the parent's answer, and how to treat their reply. */
@@ -440,7 +441,7 @@ const REPLY_WORD_LIMIT = 60;
  * answer is never cut mid-thought, while the parent still gets the opening of the reply intact.
  */
 export function trimReply(text: string): string {
-  const clean = text.trim();
+  const clean = plainDashes(text).trim();
   if (clean.split(/\s+/).filter(Boolean).length <= REPLY_WORD_LIMIT) return clean;
   const sentences = clean.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
   let kept = '';

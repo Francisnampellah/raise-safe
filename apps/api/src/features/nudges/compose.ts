@@ -1,3 +1,4 @@
+import { plainDashes } from '../../lib/text';
 import { languageName, type Language } from '../../lib/language';
 import { PERSONA_SECTIONS } from '../coach/persona';
 import { firstName, profileBlock, type ChatModelProvider, type CoachingContext } from '../conversation/responder';
@@ -61,7 +62,7 @@ export async function composeNudge(provider: ChatModelProvider | undefined, inpu
       temperature: 0.8,
       maxTokens: 400,
     });
-    const text = result.text.trim().replace(/^["“]|["”]$/g, '');
+    const text = plainDashes(result.text).trim().replace(/^["“]|["”]$/g, '');
     if (text.length < 10 || text.length > 600) return fallback();
     return { text, written: true };
   } catch {

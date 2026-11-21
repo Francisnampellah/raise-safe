@@ -94,10 +94,10 @@ describe('late-message steering', () => {
     expect(describeDelay(180, 'sw')).toBe('saa 3 zilizopita');
   });
 
-  it('asks the model to apologise briefly, answer, then check whether things have changed', () => {
+  it('asks for a short sorry, matches the size of the message, and only checks for change when it matters', () => {
     const line = latenessGuidance({ minutes: 180 }, 'en');
     expect(line).toContain('3 hours ago');
-    expect(line).toMatch(/apology/);
+    expect(line).toMatch(/sorry for the wait/);
     expect(line).toMatch(/still the same/);
     expect(latenessGuidance(undefined, 'en')).toBe('');
   });
