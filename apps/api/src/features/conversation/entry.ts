@@ -102,6 +102,6 @@ export async function handleParentMessage(deps: TurnDeps, input: MessageInput): 
     data: { id: crypto.randomUUID(), conversationId: conversation.id, childId: result.subjectChildId, role: 'parent', content: message, createdAt: now, ...(result.notes === 'failed' ? { screenPending: 1 } : {}) },
     select: messageSelect,
   });
-  const coachMessage = await storeCoachReply(db, conversation.id, result.reply, result.subjectChildId);
-  return { kind: 'ok', messages: [present(parentMessage), present(coachMessage)], text: result.reply.content, items, language, notes: result.notes, pending: false, resolvedPending };
+  const coachMessages = await storeCoachReply(db, conversation.id, result.reply, result.subjectChildId, !result.flagged);
+  return { kind: 'ok', messages: [present(parentMessage), ...coachMessages.map(present)], text: result.reply.content, items, language, notes: result.notes, pending: false, resolvedPending };
 }

@@ -154,9 +154,10 @@ export function subjectGuidance(subject: Subject, family: Member[]): string {
   }
   if (subject.mode === 'inferred') {
     const guess = firstName(subject.children[0]!.name);
-    return `\n\nThe parent did not say which child this is about. It may be ${guess}, but you are only guessing, so you do NOT know anything about ${guess} yet. Check in one short, natural sentence, for example "Is this about ${guess}?", and stop there. Do not give advice, do not use anything you know about any child, and do not say what you guess from. Once they confirm, you can carry on.`;
+    return `\n\nThe parent did not say which child this is about. It may be ${guess}, but you are only guessing, so you do NOT know anything about ${guess} yet. Reply in two short paragraphs (each becomes its own bubble). First, one warm sentence that acknowledges what they just said, so they feel heard, with no advice and no tips. Second, check in naturally, for example "Just so I get this right, is this about ${guess}?". Do not use anything you know about any child, and do not say what you guess from. Once they confirm, you can carry on.`;
   }
-  return `\n\nThe parent is talking about one of their children but it is not clear which. The children are: ${names(subject.candidates.length ? subject.candidates : family)}. Ask which one in one short, warm sentence (for example "Which one are we talking about, ${names(subject.candidates.length ? subject.candidates : family).replace(/, ([^,]*)$/, ' or $1')}?"). Do NOT guess, do not give advice, and do not use anything you know about any child until they answer.`;
+  const who = names(subject.candidates.length ? subject.candidates : family);
+  return `\n\nThe parent is talking about one of their children but it is not clear which. The children are: ${who}. Reply in two short paragraphs (each becomes its own bubble). First, one warm sentence that responds to what they just said, so they feel heard, for example that it sounds hard, with no advice, no tips and no details about any child. Second, a gentle question naming the children, for example "So I understand the context, who are we talking about, ${join(who.split(', '), 'or')}?". Do NOT guess which child it is, and do not give any advice until they answer.`;
 }
 
 /** True when the coach must find out who the message is about before saying anything else. */
@@ -173,11 +174,19 @@ export function clarifyingQuestion(subject: Subject, family: Member[], language:
   const names = list.map((member) => firstName(member.name));
   if (subject.mode === 'inferred' && subject.children.length === 1) {
     const guess = firstName(subject.children[0]!.name);
-    return language === 'sw' ? `Ili nikusaidie vizuri: je, ni kuhusu ${guess}?` : `Just so I get this right: is this about ${guess}?`;
+    return language === 'sw' ? `Nimekusikia. Ili nikuelewe vizuri, je, ni kuhusu ${guess}?` : `I hear you. So I understand the context, is this about ${guess}?`;
   }
   return language === 'sw'
-    ? `Ili nikusaidie mtoto sahihi, tunamzungumzia nani: ${join(names, 'au')}?`
-    : `So I help with the right child, who are we talking about: ${join(names, 'or')}?`;
+    ? `Nimekusikia. Ili nielewe vizuri, tunamzungumzia nani: ${join(names, 'au')}?`
+    : `I hear you. So I understand the context, who are we talking about: ${join(names, 'or')}?`;
+}
+
+/** The model's own wording is used only if it really is a short, kind question that names the right children. */
+export function acceptableClarification(text: string, subject: Subject, family: Member[]): boolean {
+  if (!text.includes('?') || text.split(/\s+/).filter(Boolean).length > 60) return false;
+  if (subject.mode === 'inferred' && subject.children.length === 1) return mentionsName(text, firstName(subject.children[0]!.name));
+  const list = subject.candidates.length > 1 ? subject.candidates : family;
+  return list.filter((member) => mentionsName(text, firstName(member.name))).length >= Math.min(2, list.length);
 }
 
 /** Whether facts may be saved about a child for this message. Guesses and unclear messages never write. */

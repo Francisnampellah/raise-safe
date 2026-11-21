@@ -1,0 +1,19 @@
+## greeting
+> hi
+[bubble] Hey, how are the little ones doing?
+
+## greeting reply, all fine
+> I am fine
+[bubble] Good to hear. If anything comes up with the kids, send me a message.
+
+## asking which child
+> he has been crying all week
+[bubble] That sounds really hard, I'm sorry you've both been dealing with this all week.
+[bubble] Who are we talking about, Zuri, Amani or Neema?
+
+acceptable: true
+
+## advice after the child is known
+> Neema
+[bubble] I'm sorry Neema has been crying all week, that must feel exhausting.
+[bubble] Has she had any fever, trouble eating or sleeping, or other new symptoms that might explain it?

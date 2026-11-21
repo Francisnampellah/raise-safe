@@ -51,7 +51,7 @@ export async function processPending(deps: TurnDeps, options: { conversationId?:
       await db.conversationMessage.update({ where: { id: item.id }, data: { pending: 1, pendingClaimedAt: null } });
       break;
     }
-    await storeCoachReply(db, conversation.id, result.reply, result.subjectChildId);
+    await storeCoachReply(db, conversation.id, result.reply, result.subjectChildId, !result.flagged);
     // If screening failed again for this message, hand it to the screening retry.
     await db.conversationMessage.update({ where: { id: item.id }, data: { childId: result.subjectChildId, pending: 0, pendingClaimedAt: null, ...(result.notes === 'failed' ? { screenPending: 1 } : {}) } });
     processed += 1;
@@ -113,7 +113,7 @@ export async function processScreenRetries(deps: TurnDeps, options: { limit?: nu
       stillFailing += 1;
       break;
     }
-    if (result.kind === 'urgent') await storeCoachReply(db, conversation.id, result.reply);
+    if (result.kind === 'urgent') await storeCoachReply(db, conversation.id, result.reply, null, false);
     await db.conversationMessage.update({ where: { id: item.id }, data: { screenPending: 0, pendingClaimedAt: null } });
     retried += 1;
   }

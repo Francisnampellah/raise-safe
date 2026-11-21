@@ -10,8 +10,8 @@ import { openAction } from '../coach/actions';
 import { buildToolbox } from '../coach/tools';
 import { editChildProfile, recordOutcome, saveMemory, type WriteDeps } from '../coach/writes';
 import { buildCoachContext, type CoachBundle } from './context';
-import { coachResponder, firstName, type ChatAttachment, type CoachReply } from './responder';
-import { canSave, clarifyingQuestion, decideSubject, needsClarity, guessSubject, needsGuess, subjectGuidance, type RecentTurn, type Subject } from '../coach/subject';
+import { coachResponder, firstName, type ChatAttachment, type CoachingContext, type CoachReply } from './responder';
+import { acceptableClarification, canSave, clarifyingQuestion, decideSubject, needsClarity, type Member, guessSubject, needsGuess, subjectGuidance, type RecentTurn, type Subject } from '../coach/subject';
 import { findChildByName, screenMessage, type MessageScreen } from './screen';
 import { refreshSummary } from './summary';
 
@@ -143,6 +143,17 @@ export async function resolveSubject(deps: TurnDeps, input: Pick<TurnInput, 'use
   return { subject: decideSubject({ message: input.message, family, turns, now, guess }), family, turns };
 }
 
+/**
+ * The reply when it is not clear who the parent means: the coach acknowledges what they said, then asks which child, with no
+ * advice. The model words it, but only inside a toolless call whose result is checked; otherwise a plain question from code is used.
+ */
+async function clarify(provider: ReturnType<AiRouter['for']>, message: string, context: CoachingContext, subject: Subject, roster: Member[], language: Language): Promise<CoachReply> {
+  const asking = { source: 'Asking which child you mean', why: 'I did not want to guess which of your children this is about.' };
+  const reply = await coachResponder.reply(message, { ...context, history: context.history }, provider).catch(() => null);
+  if (reply && !reply.unavailable && acceptableClarification(reply.content, subject, roster)) return { ...reply, ...asking, attachments: [] };
+  return { content: clarifyingQuestion(subject, roster, language), ...asking };
+}
+
 export async function runTurn(deps: TurnDeps, input: TurnInput): Promise<TurnResult> {
   const { db, d1, router } = deps;
   const { userId, message, language, conversation } = input;
@@ -187,9 +198,9 @@ export async function runTurn(deps: TurnDeps, input: TurnInput): Promise<TurnRes
   const earlier = canSave(subject) && lastParent && !lastParent.childId && Date.now() - lastParent.at.getTime() < 15 * 60_000 ? lastParent.content : null;
   const screenText = earlier ? `${earlier}\n${message}` : message;
   // When it is not clear who the message is about, the coach only asks. The screener still runs, so safety is never skipped.
-  const clarify: CoachReply | null = needsClarity(subject) ? { content: clarifyingQuestion(subject, roster, language), source: 'Asking which child you mean', why: 'I did not want to guess which of your children this is about.' } : null;
+  const clarifying = needsClarity(subject);
   const [reply, screen] = await Promise.all([
-    clarify ? Promise.resolve(clarify) : coachResponder.reply(message, context, provider, toolbox),
+    clarifying ? clarify(provider, message, context, subject, roster, language) : coachResponder.reply(message, context, provider, toolbox),
     screener ? screenMessage(screener, screenText, screenOptions(bundle, input, subjectNames)) : Promise.resolve(null),
   ]);
 
@@ -246,13 +257,27 @@ export async function runScreenOnly(deps: TurnDeps, input: Omit<TurnInput, 'late
   return { kind: 'saved' };
 }
 
-/** Stores the coach's side of a turn. */
-export async function storeCoachReply(db: DatabaseClient, conversationId: string, reply: CoachReply, childId: string | null = null) {
-  return db.conversationMessage.create({
-    data: {
-      id: crypto.randomUUID(), conversationId, childId, role: 'coach', content: reply.content, source: reply.source, why: reply.why,
-      attachments: reply.attachments?.length ? JSON.stringify(reply.attachments) : null, createdAt: new Date(),
-    },
-    select: { id: true, role: true, content: true, source: true, why: true, attachments: true, createdAt: true, pending: true },
-  });
+/** Splits a reply into chat bubbles, one idea each: blank lines separate them, at most three. */
+export function splitBubbles(content: string): string[] {
+  const parts = content.split(/\n\s*\n/).map((part) => part.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  if (parts.length <= 3) return parts.length ? parts : [content.trim()];
+  return [parts[0]!, parts[1]!, parts.slice(2).join(' ')];
+}
+
+/** Stores the coach's reply as one message per idea. Cards and chips go on the last bubble. Returns the stored messages in order. */
+export async function storeCoachReply(db: DatabaseClient, conversationId: string, reply: CoachReply, childId: string | null = null, split = true) {
+  const bubbles = split ? splitBubbles(reply.content) : [reply.content];
+  const start = Date.now();
+  const stored = [];
+  for (const [index, content] of bubbles.entries()) {
+    const last = index === bubbles.length - 1;
+    stored.push(await db.conversationMessage.create({
+      data: {
+        id: crypto.randomUUID(), conversationId, childId, role: 'coach', content, source: reply.source, why: reply.why,
+        attachments: last && reply.attachments?.length ? JSON.stringify(reply.attachments) : null, createdAt: new Date(start + index),
+      },
+      select: { id: true, role: true, content: true, source: true, why: true, attachments: true, createdAt: true, pending: true, childId: true },
+    }));
+  }
+  return stored;
 }

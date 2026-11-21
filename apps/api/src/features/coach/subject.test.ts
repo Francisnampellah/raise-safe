@@ -48,7 +48,7 @@ describe('a boy and a girl, and "she"', () => {
     expect(subject.mode).toBe('inferred');
     expect(subject.children[0]!.id).toBe('z');
     expect(canSave(subject)).toBe(false);
-    expect(subjectGuidance(subject, [zuri, amani])).toMatch(/Is this about Zuri\?/);
+    expect(subjectGuidance(subject, [zuri, amani])).toMatch(/is this about Zuri\?/);
     expect(subjectGuidance(subject, [zuri, amani])).toMatch(/do NOT know anything about Zuri/);
   });
   it('a yes to "Is this about Zuri?" settles it without a model', () => {
@@ -69,7 +69,7 @@ describe('five children and just "she"', () => {
     expect(subject.candidates.map((child) => child.id)).toEqual(['z', 'n', 'r']);
     expect(canSave(subject)).toBe(false);
     const text = subjectGuidance(subject, family);
-    expect(text).toMatch(/Which one are we talking about, Zuri, Neema or Rehema\?/);
+    expect(text).toMatch(/who are we talking about, Zuri, Neema or Rehema\?/);
     expect(text).toMatch(/Do NOT guess/);
   });
   it('asks about everyone when the model is unavailable and the message is about a child', () => {
@@ -99,10 +99,10 @@ describe('asking before answering', () => {
   });
   it('writes the question in code, in both languages, and never gives advice', () => {
     const ask = decide('he cries all morning', family, [], { child: null, basis: 'none', candidates: [] });
-    expect(clarifyingQuestion(ask, family, 'en')).toBe('So I help with the right child, who are we talking about: Zuri, Amani, Neema or Juma?');
+    expect(clarifyingQuestion(ask, family, 'en')).toBe('I hear you. So I understand the context, who are we talking about: Zuri, Amani, Neema or Juma?');
     expect(clarifyingQuestion(ask, family, 'sw')).toMatch(/tunamzungumzia nani: Zuri, Amani, Neema au Juma?/);
     const guess = decide('she cries', [zuri, amani], [], { child: 'Zuri', basis: 'inferred', candidates: ['Zuri'] });
-    expect(clarifyingQuestion(guess, [zuri, amani], 'en')).toBe('Just so I get this right: is this about Zuri?');
+    expect(clarifyingQuestion(guess, [zuri, amani], 'en')).toBe('I hear you. So I understand the context, is this about Zuri?');
   });
 });
 
@@ -120,5 +120,19 @@ describe('when the model is asked', () => {
     expect(await guessSubject(down, { message: 'she is rude', family, turns: [] })).toBeNull();
     const junk = { async generate() { return { text: 'not json' }; } } as never;
     expect(await guessSubject(junk, { message: 'she is rude', family, turns: [] })).toEqual({ child: null, basis: 'none', candidates: [] });
+  });
+});
+
+describe('chat bubbles', () => {
+  it('splits a reply into one bubble per idea, at most three, and keeps single paragraphs whole', async () => {
+    const { splitBubbles } = await import('../conversation/turn');
+    expect(splitBubbles('Just one thought.')).toEqual(['Just one thought.']);
+    expect(splitBubbles('That sounds hard.\n\nTry ten quiet minutes.')).toEqual(['That sounds hard.', 'Try ten quiet minutes.']);
+    expect(splitBubbles('a\n\nb\n\nc\n\nd')).toEqual(['a', 'b', 'c d']);
+  });
+  it('keeps the paragraph breaks when a long reply is trimmed', async () => {
+    const { trimReply } = await import('../conversation/responder');
+    const long = `${'Word '.repeat(30).trim()}.\n\n${'More '.repeat(30).trim()}.\n\n${'Extra '.repeat(30).trim()}.`;
+    expect(trimReply(long)).toContain('\n\n');
   });
 });

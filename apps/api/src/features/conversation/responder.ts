@@ -473,14 +473,21 @@ const REPLY_WORD_LIMIT = 60;
 export function trimReply(text: string): string {
   const clean = plainDashes(text).trim();
   if (clean.split(/\s+/).filter(Boolean).length <= REPLY_WORD_LIMIT) return clean;
-  const sentences = clean.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [];
-  let kept = '';
-  for (const sentence of sentences) {
-    const next = `${kept} ${sentence}`.replace(/\s+/g, ' ').trim();
-    if (kept && next.split(/\s+/).length > REPLY_WORD_LIMIT) break;
-    kept = next;
+  // Keep whole sentences from the start, and keep the blank lines that separate one idea from the next.
+  const kept: string[] = [];
+  let words = 0;
+  outer: for (const paragraph of clean.split(/\n\s*\n/)) {
+    const sentences = paragraph.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [paragraph];
+    let current = '';
+    for (const sentence of sentences) {
+      const count = sentence.trim().split(/\s+/).length;
+      if (words > 0 && words + count > REPLY_WORD_LIMIT) { if (current) kept.push(current.trim()); break outer; }
+      current += `${sentence} `;
+      words += count;
+    }
+    kept.push(current.trim());
   }
-  return kept || clean;
+  return kept.join('\n\n') || clean;
 }
 
 class ConversationalCoachResponder implements CoachResponder {
