@@ -16,6 +16,7 @@ const NOW = new Date();
 const t = (role: 'parent' | 'coach', content: string, childId: string | null, min = 2): RecentTurn => ({ role, content, childId, at: new Date(NOW.getTime() - min * 60_000) });
 
 const cases: { name: string; family: Member[]; message: string; turns?: RecentTurn[]; mode: string[]; child?: string }[] = [
+  { name: 'the reported chat: yeah. He cries all morning', family: [...five.slice(0, 4)], message: 'yeah. He cries all morning', turns: [t('parent', 'hi', null, 5), t('coach', 'Hi, how are you today?', null, 4), t('parent', 'I am fine', null, 3), t('coach', 'Good to hear. Is there anything you want to talk about today?', null, 2)], mode: ['ask', 'inferred'] },
   { name: 'boy and girl, "she"', family: two, message: 'she keeps refusing to share her toys', mode: ['inferred', 'ask'], child: 'z' },
   { name: 'boy and girl, "he"', family: two, message: 'he threw his food again at dinner', mode: ['inferred', 'ask'], child: 'a' },
   { name: 'five kids, "she"', family: five, message: 'she refuses to go to school', mode: ['ask'] },

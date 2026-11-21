@@ -11,7 +11,7 @@ import { buildToolbox } from '../coach/tools';
 import { editChildProfile, recordOutcome, saveMemory, type WriteDeps } from '../coach/writes';
 import { buildCoachContext, type CoachBundle } from './context';
 import { coachResponder, firstName, type ChatAttachment, type CoachReply } from './responder';
-import { canSave, decideSubject, guessSubject, needsGuess, subjectGuidance, type RecentTurn, type Subject } from '../coach/subject';
+import { canSave, clarifyingQuestion, decideSubject, needsClarity, guessSubject, needsGuess, subjectGuidance, type RecentTurn, type Subject } from '../coach/subject';
 import { findChildByName, screenMessage, type MessageScreen } from './screen';
 import { refreshSummary } from './summary';
 
@@ -186,8 +186,10 @@ export async function runTurn(deps: TurnDeps, input: TurnInput): Promise<TurnRes
   const lastParent = [...turns].reverse().find((turn) => turn.role === 'parent');
   const earlier = canSave(subject) && lastParent && !lastParent.childId && Date.now() - lastParent.at.getTime() < 15 * 60_000 ? lastParent.content : null;
   const screenText = earlier ? `${earlier}\n${message}` : message;
+  // When it is not clear who the message is about, the coach only asks. The screener still runs, so safety is never skipped.
+  const clarify: CoachReply | null = needsClarity(subject) ? { content: clarifyingQuestion(subject, roster, language), source: 'Asking which child you mean', why: 'I did not want to guess which of your children this is about.' } : null;
   const [reply, screen] = await Promise.all([
-    coachResponder.reply(message, context, provider, toolbox),
+    clarify ? Promise.resolve(clarify) : coachResponder.reply(message, context, provider, toolbox),
     screener ? screenMessage(screener, screenText, screenOptions(bundle, input, subjectNames)) : Promise.resolve(null),
   ]);
 

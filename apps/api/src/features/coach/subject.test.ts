@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSave, decideSubject, guessSubject, needsGuess, subjectGuidance, type Member, type ModelGuess, type RecentTurn } from './subject';
+import { canSave, clarifyingQuestion, needsClarity, decideSubject, guessSubject, needsGuess, subjectGuidance, type Member, type ModelGuess, type RecentTurn } from './subject';
 
 const zuri: Member = { id: 'z', name: 'Zuri Mwangi', age: 5, gender: 'girl' };
 const amani: Member = { id: 'a', name: 'Amani', age: 8, gender: 'boy' };
@@ -87,6 +87,22 @@ describe('five children and just "she"', () => {
   });
   it('accepts "none" from the model as general talk', () => {
     expect(decide('thanks, that helps', family, [turn('coach', 'Try two choices.', 'z')], { child: null, basis: 'none', candidates: [] }).mode).toBe('general');
+  });
+});
+
+describe('asking before answering', () => {
+  const family = [zuri, amani, neema, juma];
+  it('treats "none" from the model as a question when the message is about a child', () => {
+    const subject = decide('yeah. He cries all morning', family, [turn('coach', 'Anything you want to talk about today?', null)], { child: null, basis: 'none', candidates: [] });
+    expect(subject.mode).toBe('ask');
+    expect(needsClarity(subject)).toBe(true);
+  });
+  it('writes the question in code, in both languages, and never gives advice', () => {
+    const ask = decide('he cries all morning', family, [], { child: null, basis: 'none', candidates: [] });
+    expect(clarifyingQuestion(ask, family, 'en')).toBe('So I help with the right child, who are we talking about: Zuri, Amani, Neema or Juma?');
+    expect(clarifyingQuestion(ask, family, 'sw')).toMatch(/tunamzungumzia nani: Zuri, Amani, Neema au Juma?/);
+    const guess = decide('she cries', [zuri, amani], [], { child: 'Zuri', basis: 'inferred', candidates: ['Zuri'] });
+    expect(clarifyingQuestion(guess, [zuri, amani], 'en')).toBe('Just so I get this right: is this about Zuri?');
   });
 });
 

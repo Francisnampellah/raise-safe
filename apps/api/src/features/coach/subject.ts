@@ -112,7 +112,8 @@ export function decideSubject(input: {
   if (guess) {
     const picked = byName(family, guess.child);
     const candidates = guess.candidates.map((name) => byName(family, name)).filter((member): member is Member => Boolean(member));
-    if (guess.basis === 'none') return none;
+    // Talk that points at a child is never "nobody": carry on with the thread if there is one, otherwise ask.
+    if (guess.basis === 'none') return childish ? (recent ? { mode: 'continuing', children: [recent], candidates: [] } : { mode: 'ask', children: [], candidates: family }) : none;
     if (picked && candidates.length <= 1) {
       // "Continuing" has to match the real thread: the child just discussed, or one the coach just asked about.
       const askedAbout = mentionsName(lastCoach, firstName(picked.name));
@@ -156,6 +157,27 @@ export function subjectGuidance(subject: Subject, family: Member[]): string {
     return `\n\nThe parent did not say which child this is about. It may be ${guess}, but you are only guessing, so you do NOT know anything about ${guess} yet. Check in one short, natural sentence, for example "Is this about ${guess}?", and stop there. Do not give advice, do not use anything you know about any child, and do not say what you guess from. Once they confirm, you can carry on.`;
   }
   return `\n\nThe parent is talking about one of their children but it is not clear which. The children are: ${names(subject.candidates.length ? subject.candidates : family)}. Ask which one in one short, warm sentence (for example "Which one are we talking about, ${names(subject.candidates.length ? subject.candidates : family).replace(/, ([^,]*)$/, ' or $1')}?"). Do NOT guess, do not give advice, and do not use anything you know about any child until they answer.`;
+}
+
+/** True when the coach must find out who the message is about before saying anything else. */
+export const needsClarity = (subject: Subject) => subject.mode === 'ask' || subject.mode === 'inferred';
+
+const join = (names: string[], or: string) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${or} ${names[names.length - 1]}`);
+
+/**
+ * The reply when it is not clear who the parent means. It is written by code, not the model, so a child is never advised
+ * about on a guess: the one question is asked first, and the answer settles everything that follows.
+ */
+export function clarifyingQuestion(subject: Subject, family: Member[], language: 'en' | 'sw'): string {
+  const list = subject.candidates.length > 1 ? subject.candidates : family;
+  const names = list.map((member) => firstName(member.name));
+  if (subject.mode === 'inferred' && subject.children.length === 1) {
+    const guess = firstName(subject.children[0]!.name);
+    return language === 'sw' ? `Ili nikusaidie vizuri: je, ni kuhusu ${guess}?` : `Just so I get this right: is this about ${guess}?`;
+  }
+  return language === 'sw'
+    ? `Ili nikusaidie mtoto sahihi, tunamzungumzia nani: ${join(names, 'au')}?`
+    : `So I help with the right child, who are we talking about: ${join(names, 'or')}?`;
 }
 
 /** Whether facts may be saved about a child for this message. Guesses and unclear messages never write. */
