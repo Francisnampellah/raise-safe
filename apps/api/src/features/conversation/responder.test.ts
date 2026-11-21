@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { chain, createAiRouter, taskSettings } from '../ai/router';
+import { createOpenAiProvider } from '../ai/openai';
 import { developmentalStage, stageChange } from '../development/stage';
 import { trendOf } from '../behavior/service';
 import { applyProfileUpdate, findChildByName, screenMessage } from './screen';
-import { coachResponder, trimReply, summarizeConversation, turnGuidance, focusGuidance, resolveFocus, withFallback, createConfiguredProvider, createGeminiProvider, DEFAULT_AI_MODEL, DEFAULT_GEMINI_MODEL, toModelTurns, type ChatModelProvider, type NormalizedChatRequest, type WorkersAiBinding } from './responder';
+import { coachResponder, trimReply, summarizeConversation, turnGuidance, focusGuidance, resolveFocus, toModelTurns, type ChatModelProvider, type NormalizedChatRequest } from './responder';
 
 const context = {
   name: 'Amani Joseph', age: 7, interests: 'drawing', challenges: 'bedtime transitions', goals: 'feel settled at night',
@@ -70,26 +72,8 @@ describe('coachResponder', () => {
     expect(reply.why).toContain('not a reply to your message');
   });
 
-  it('configures the current Cloudflare default without leaking the model into replies', async () => {
-    let selectedModel = '';
-    let messages: { role: string }[] = [];
-    const ai: WorkersAiBinding = {
-      async run(model, input) {
-        selectedModel = model;
-        messages = input.messages as { role: string }[];
-        return { response: 'A short, calm next step can be enough today.' };
-      },
-    };
-    const provider = createConfiguredProvider({}, ai);
-    const reply = await coachResponder.reply('Can you help?', { ...context, history: [{ role: 'parent', content: 'Hi' }, { role: 'coach', content: 'Hello' }] }, provider);
-
-    expect(selectedModel).toBe(DEFAULT_AI_MODEL);
-    expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
-    expect(reply.source).not.toContain(DEFAULT_AI_MODEL);
-  });
-
-  it('does not initialize an unconfigured external provider', () => {
-    expect(createConfiguredProvider({ provider: 'openai', model: 'gpt-future' })).toBeUndefined();
+  it('has no provider without a key', () => {
+    expect(createAiRouter({ AI_PROVIDER: 'openai' }).for('coach')).toBeUndefined();
   });
 
   it('tells the model which pronouns to use when gender is saved', async () => {
@@ -140,7 +124,7 @@ describe('coachResponder', () => {
 
       expect(reply.attachments).toBeUndefined();
       expect(reply.content).toBe('Let us just talk.');
-      expect(calls).toBe(3);
+      expect(calls).toBe(4); // three tool rounds, then a forced plain answer
     });
   });
 
@@ -184,7 +168,7 @@ describe('coachResponder', () => {
     it('ignores invalid screen output and fails open on errors', async () => {
       const junk = await screenMessage({ async generate() { return { text: '{"urgent":"yes","memory":{"category":"secrets","note":"x"},"feedback":{"status":"amazing"}}' }; } }, 'hello');
       expect(junk).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [] });
-      expect(await screenMessage({ async generate() { throw new Error('down'); } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [] });
+      expect(await screenMessage({ async generate() { throw new Error('down'); } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [], failed: true });
       expect(await screenMessage({ async generate() { return { text: 'not json' }; } }, 'hello')).toEqual({ urgent: false, memory: null, feedback: null, profile: [], behaviors: [] });
     });
   });
@@ -212,21 +196,15 @@ describe('coachResponder', () => {
   });
 
   describe('fallback model', () => {
-    it('answers from the backup model when the primary fails, without tools', async () => {
+    it('answers from the fallback model when the primary fails, with the same tools', async () => {
       let seen: NormalizedChatRequest | undefined;
       const primary: ChatModelProvider = { async generate() { throw new Error('quota exceeded'); } };
       const backup: ChatModelProvider = { async generate(value) { seen = value; return { text: 'From the backup.' }; } };
-      const reply = await coachResponder.reply('hello', context, withFallback(primary, backup));
+      const reply = await coachResponder.reply('hello', context, chain([primary, backup]));
       expect(reply.content).toBe('From the backup.');
-      expect(seen?.tools).toBeUndefined();
-      expect(seen?.toolRounds).toBeUndefined();
+      expect(seen?.tools?.length).toBeGreaterThan(0);
     });
 
-    it('does not use the backup for JSON screening calls', async () => {
-      const primary: ChatModelProvider = { async generate() { throw new Error('down'); } };
-      const backup: ChatModelProvider = { async generate() { return { text: 'nope' }; } };
-      await expect(withFallback(primary, backup).generate({ system: 's', prompt: 'p', temperature: 0, maxTokens: 10, json: true })).rejects.toThrow('down');
-    });
   });
 
   describe('development and behaviour tracking', () => {
@@ -400,55 +378,82 @@ describe('coachResponder', () => {
     });
   });
 
-  describe('gemini', () => {
+  describe('openai', () => {
     const request = { system: 'Be kind.', prompt: 'Help with bedtime.', temperature: 0.2, maxTokens: 180 };
     const ok = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+    const make = (fetchImpl: typeof fetch, retries = 1) => createOpenAiProvider({ apiKey: 'secret-key', model: 'm', timeoutMs: 5000, retries, fetchImpl, sleep: async () => undefined });
+    const reply = (content: string) => ({ choices: [{ message: { content } }] });
 
     it('sends the key in a header, never the URL, and reads the reply text', async () => {
       let url = '';
       let init: RequestInit | undefined;
-      const fakeFetch = ((input: RequestInfo | URL, value?: RequestInit) => {
-        url = String(input);
-        init = value;
-        return ok({ candidates: [{ content: { parts: [{ text: 'Try a calm wind-down. ' }, { text: 'What helps most?' }] } }] });
-      }) as typeof fetch;
-
-      const result = await createGeminiProvider('secret-key', 'gemini-test', fakeFetch).generate({ ...request, history: [{ role: 'user', text: 'Hi' }, { role: 'model', text: 'Hello' }] });
-
-      expect(result.text).toBe('Try a calm wind-down. What helps most?');
-      expect(url).toContain('/models/gemini-test:generateContent');
-      expect(url).not.toContain('secret-key');
-      expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('secret-key');
+      const fakeFetch = ((input: RequestInfo | URL, value?: RequestInit) => { url = String(input); init = value; return ok(reply('Try a calm wind-down. ')); }) as typeof fetch;
+      const result = await make(fakeFetch).generate({ ...request, history: [{ role: 'user', text: 'Hi' }, { role: 'model', text: 'Hello' }] });
+      expect(result.text).toBe('Try a calm wind-down.');
+      expect(url).toBe('https://api.openai.com/v1/chat/completions');
+      expect((init?.headers as Record<string, string>).authorization).toBe('Bearer secret-key');
       const sent = JSON.parse(String(init?.body));
-      expect(sent.systemInstruction.parts[0].text).toBe('Be kind.');
-      expect(sent.contents.map((turn: { role: string }) => turn.role)).toEqual(['user', 'model', 'user']);
-      expect(sent.contents[2].parts[0].text).toBe('Help with bedtime.');
-      expect(sent.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(1024);
+      expect(sent.messages.map((m: { role: string }) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+      expect(sent.max_completion_tokens).toBeGreaterThanOrEqual(1024);
+      expect(sent.temperature).toBeUndefined();
     });
 
-    it('retries once on a rate limit and drops the tool placeholder text', async () => {
+    it('retries rate limits and server errors, but not configuration errors', async () => {
       let calls = 0;
-      const fakeFetch = (() => { calls++; return calls === 1 ? ok({}, 429) : ok({ candidates: [{ content: { parts: [{ text: '[No content required for this tool call response.]Bath time is tough.' }] } }] }); }) as typeof fetch;
-      const result = await createGeminiProvider('k', 'm', fakeFetch).generate(request);
+      const flaky = (() => { calls++; return calls === 1 ? ok({}, 429) : ok(reply('Fine.')); }) as typeof fetch;
+      expect((await make(flaky).generate(request)).text).toBe('Fine.');
       expect(calls).toBe(2);
-      expect(result.text).toBe('Bath time is tough.');
+      calls = 0;
+      await expect(make((() => { calls++; return ok({}, 401); }) as typeof fetch).generate(request)).rejects.toThrow('401');
+      expect(calls).toBe(1);
+      calls = 0;
+      await expect(make((() => { calls++; return ok({}, 503); }) as typeof fetch, 2).generate(request)).rejects.toThrow('503');
+      expect(calls).toBe(3);
     });
 
-    it('fails on errors, blocked prompts and empty answers so the fallback is used', async () => {
-      const failing = (body: unknown, status = 200) => createGeminiProvider('k', 'm', (() => ok(body, status)) as typeof fetch).generate(request);
-      await expect(failing({}, 403)).rejects.toThrow('status 403');
-      await expect(failing({ promptFeedback: { blockReason: 'SAFETY' } })).rejects.toThrow('declined');
-      await expect(failing({ candidates: [{ content: { parts: [] } }] })).rejects.toThrow('no response');
+    it('fails on refusals and empty answers so the next provider is used', async () => {
+      await expect(make((() => ok({ choices: [{ message: { content: null, refusal: 'no' } }] })) as typeof fetch).generate(request)).rejects.toThrow('refused');
+      await expect(make((() => ok({ choices: [{ message: { content: '' } }] })) as typeof fetch).generate(request)).rejects.toThrow('empty');
     });
 
-    it('is selected by configuration and falls back to the built-in model without a key', async () => {
-      expect(createConfiguredProvider({ provider: 'gemini', geminiApiKey: 'k' })).toBeDefined();
-      expect(createConfiguredProvider({ provider: 'gemini' })).toBeUndefined();
+    it('sends tools in JSON Schema form and echoes tool rounds back', async () => {
+      const bodies: { tools?: { function: { parameters: { type: string } } }[]; messages: { role: string; tool_call_id?: string }[] }[] = [];
+      const fakeFetch = ((_u: unknown, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return bodies.length === 1
+          ? ok({ choices: [{ message: { content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'get_progress', arguments: '{}' } }] } }] })
+          : ok(reply('done'));
+      }) as typeof fetch;
+      const provider = make(fakeFetch);
+      const tools = [{ name: 'get_progress', description: 'd', parameters: { type: 'OBJECT', properties: {} } }];
+      const first = await provider.generate({ ...request, tools });
+      expect(first.toolCalls?.[0]).toEqual({ id: 'call_1', name: 'get_progress', args: {} });
+      expect(bodies[0].tools?.[0].function.parameters.type).toBe('object');
+      await provider.generate({ ...request, tools, toolRounds: [{ modelParts: first.modelParts ?? [], results: [{ id: 'call_1', name: 'get_progress', response: { ok: true } }] }] });
+      expect(bodies[1].messages.slice(-2).map((m) => m.role)).toEqual(['assistant', 'tool']);
+      expect(bodies[1].messages.at(-1)?.tool_call_id).toBe('call_1');
+    });
 
-      let selectedModel = '';
-      const ai: WorkersAiBinding = { async run(model) { selectedModel = model; return { response: 'ok' }; } };
-      await createConfiguredProvider({ provider: 'gemini', model: DEFAULT_GEMINI_MODEL }, ai)?.generate(request);
-      expect(selectedModel).toBe(DEFAULT_AI_MODEL);
+    it('uses a strict schema when one is given', async () => {
+      let sent: { response_format?: { type: string } } = {};
+      await make(((_u: unknown, init?: RequestInit) => { sent = JSON.parse(String(init?.body)); return ok(reply('{}')); }) as typeof fetch)
+        .generate({ ...request, schema: { name: 'plan', schema: { type: 'object' } } });
+      expect(sent.response_format?.type).toBe('json_schema');
+    });
+  });
+
+  describe('model router', () => {
+    it('is not configured without a key and then offers no provider', () => {
+      expect(createAiRouter({ OPENAI_API_KEY: 'k' }).configured).toBe(true);
+      expect(createAiRouter({}).configured).toBe(false);
+      expect(createAiRouter({}).for('coach')).toBeUndefined();
+      expect(createAiRouter({ OPENAI_API_KEY: 'k' }).for('screener')).toBeDefined();
+    });
+
+    it('reads model, timeout and retries per task from the environment', () => {
+      expect(taskSettings({}, 'screener').retries).toBe(0);
+      expect(taskSettings({ AI_COACH_MODEL: 'x', AI_COACH_TIMEOUT_MS: '9000', AI_COACH_RETRIES: '2' }, 'coach')).toMatchObject({ model: 'x', timeoutMs: 9000, retries: 2 });
+      expect(taskSettings({ AI_COACH_TIMEOUT_MS: 'abc' }, 'coach').timeoutMs).toBe(25000);
     });
   });
 });

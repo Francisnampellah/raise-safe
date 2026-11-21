@@ -53,6 +53,9 @@ export type DailyGuidance = {
   conversationStarter: string;
   reflection: string;
   safetyNote: string;
+  /** The one-line aim of the library activity, such as "Aim: practising calm". Absent on older plans. */
+  aimLine?: string;
+  activityKey?: string;
 };
 
 export type ActivityFeedbackStatus = 'completed' | 'skipped' | 'helpful' | 'not_a_fit';
@@ -70,9 +73,10 @@ export type ChildMemory = { id: string; category: 'preference' | 'strength' | 'r
 export type ChildProgress = { activityUpdates: number; completedActivities: number; helpfulActivities: number; weeklyCheckIns: number; savedMemories: number; latestCheckIn: { wins: string | null; challenge: string | null; nextStep: string | null; createdAt: string } | null };
 
 export type ChatAttachment =
-  | { type: 'plan'; plan: DailyGuidance }
+  | { type: 'plan'; plan: DailyGuidance; planId?: string }
   | { type: 'progress'; progress: ChildProgress }
-  | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior'; text: string };
+  | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior' | 'child' | 'checkin' | 'milestone' | 'setting' | 'support'; text: string }
+  | { type: 'switch_child'; childId: string; name: string };
 
 export type ConversationMessage = {
   id: string;
@@ -81,6 +85,8 @@ export type ConversationMessage = {
   source: string | null;
   why: string | null;
   attachments?: ChatAttachment[];
+  /** True while the coach could not be reached and still owes this message an answer. */
+  pending?: boolean;
   createdAt: string;
 };
 
@@ -88,28 +94,6 @@ export async function checkApiHealth() {
   const response = await fetch(`${API_URL}/v1/health`);
   if (!response.ok) throw new Error('Raise Safe API is unavailable');
   return response.json() as Promise<{ status: string }>;
-}
-
-export async function signUp(email: string, password: string) {
-  const response = await fetch(`${API_URL}/v1/auth/signup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  const body = await response.json() as { error?: unknown } & Partial<AuthResult>;
-  if (!response.ok || !body.user || !body.session) throw new Error(apiError(body.error, 'Could not create account'));
-  return body as AuthResult;
-}
-
-export async function logIn(email: string, password: string) {
-  const response = await fetch(`${API_URL}/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  const body = await response.json() as { error?: unknown } & Partial<AuthResult>;
-  if (!response.ok || !body.user || !body.session) throw new Error(apiError(body.error, 'Could not sign in'));
-  return body as AuthResult;
 }
 
 export async function requestSignInCode(email: string, language: 'en' | 'sw') {
@@ -204,11 +188,20 @@ export type TrackedBehavior = {
   trend: 'better' | 'worse' | 'steady' | 'new'; history: { status: BehaviorStatus; note: string | null; createdAt: string }[];
 };
 
+export type MilestoneStatus = 'achieved' | 'not_yet' | 'lost';
+export type MilestoneItem = { key: string; domain: 'social' | 'language' | 'thinking' | 'movement'; domainLabel: string; text: string; byMonths: number; status: MilestoneStatus | 'unknown' };
+export type Milestones = { items: MilestoneItem[]; watch: { key: string; text: string; reason: 'past_typical' | 'lost' }[] };
+
+export async function setMilestone(token: string, childId: string, key: string, status: MilestoneStatus) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/milestones`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ key, status }) });
+  if (!response.ok) throw new Error('Could not save that milestone');
+}
+
 export async function getDevelopment(token: string, childId: string, language: 'en' | 'sw' = 'en') {
   const response = await fetch(`${API_URL}/v1/children/${childId}/development?lang=${language}`, { headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json() as { error?: unknown; stage?: DevelopmentalStage | null; behaviors?: TrackedBehavior[] };
+  const body = await response.json() as { error?: unknown; stage?: DevelopmentalStage | null; behaviors?: TrackedBehavior[]; milestones?: Milestones };
   if (!response.ok || !body.behaviors) throw new Error(apiError(body.error, 'Could not load development'));
-  return { stage: body.stage ?? null, behaviors: body.behaviors };
+  return { stage: body.stage ?? null, behaviors: body.behaviors, milestones: body.milestones ?? { items: [], watch: [] } };
 }
 
 export async function deleteBehavior(token: string, childId: string, behaviorId: string) {
@@ -241,13 +234,41 @@ export async function deleteChildMemory(token: string, childId: string, memoryId
   }
 }
 
-export async function getDailyGuidance(token: string, childId: string, language: 'en' | 'sw' = 'en') {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/guidance?lang=${language}`, {
-    headers: { Authorization: `Bearer ${token}` },
+export type StoredPlan = { id: string; dateKey: string; source: 'coach' | 'chat' | 'template'; createdAt: string; plan: DailyGuidance };
+
+/** Asks the coach to write today's plan. It is stored on the server and returned with its id. */
+export async function createPlan(token: string, childId: string, language: 'en' | 'sw', date: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/plans`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language, date }),
   });
-  const body = await response.json() as { error?: unknown; guidance?: DailyGuidance };
-  if (!response.ok || !body.guidance) throw new Error(apiError(body.error, 'Could not create today’s guidance'));
-  return body.guidance;
+  const body = await response.json() as { error?: unknown; guidance?: DailyGuidance; plan?: { id: string; dateKey: string; source: StoredPlan['source']; createdAt: string } };
+  if (!response.ok || !body.guidance || !body.plan) throw new Error(apiError(body.error, 'Could not create today’s guidance'));
+  return { guidance: body.guidance, ...body.plan };
+}
+
+export async function getPlans(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/plans`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: unknown; plans?: StoredPlan[] };
+  if (!response.ok || !body.plans) throw new Error(apiError(body.error, 'Could not load plans'));
+  return body.plans;
+}
+
+export async function getCoachNotes(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/coach-notes`, { headers: { Authorization: `Bearer ${token}` } });
+  const body = await response.json() as { error?: unknown; summary?: string | null };
+  if (!response.ok) throw new Error(apiError(body.error, 'Could not load notes'));
+  return body.summary ?? null;
+}
+
+export async function clearCoachNotes(token: string, childId: string) {
+  const response = await fetch(`${API_URL}/v1/children/${childId}/coach-notes`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ summary: '' }),
+  });
+  if (!response.ok) throw new Error('Could not clear notes');
 }
 
 export async function getActivityFeedback(token: string, childId: string) {
@@ -266,7 +287,7 @@ export async function getChildProgress(token: string, childId: string) {
   return body.progress;
 }
 
-export async function createActivityFeedback(token: string, childId: string, input: { status: ActivityFeedbackStatus; note?: string }) {
+export async function createActivityFeedback(token: string, childId: string, input: { status: ActivityFeedbackStatus; note?: string; planId?: string }) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/activity-feedback`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -354,13 +375,32 @@ export async function getPastChat(token: string, childId: string, chatId: string
   return body.messages;
 }
 
-export async function sendConversationMessage(token: string, childId: string, message: string, language: 'en' | 'sw') {
+export async function sendConversationMessage(token: string, childId: string, message: string, language: 'en' | 'sw', date?: string) {
   const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, language }),
+    body: JSON.stringify({ message, language, ...(date ? { date } : {}) }),
   });
-  const body = await response.json() as { error?: unknown; messages?: ConversationMessage[]; language?: 'en' | 'sw' };
+  const body = await response.json() as { error?: unknown; messages?: ConversationMessage[]; language?: 'en' | 'sw'; notes?: 'on' | 'off' | 'failed'; pending?: boolean; resolvedPending?: boolean };
   if (!response.ok || !body.messages) throw new Error(apiError(body.error, 'Could not send your message'));
-  return { messages: body.messages, language: body.language ?? language };
+  return { messages: body.messages, language: body.language ?? language, notes: body.notes ?? 'on', pending: body.pending ?? false, resolvedPending: body.resolvedPending ?? false };
 }
+
+export type NudgeRhythm = 'normal' | 'light' | 'off';
+export type NotificationSettings = { rhythm: NudgeRhythm; pushRegistered: boolean };
+
+async function notifyCall<T>(token: string, path: string, method: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${API_URL}/v1/notifications${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json().catch(() => ({})) as { error?: unknown } & T;
+  if (!response.ok) throw new Error(apiError(data.error, 'Could not update notifications'));
+  return data;
+}
+
+export const getNotificationSettings = (token: string) => notifyCall<NotificationSettings>(token, '/settings', 'GET');
+export const setNotificationRhythm = (token: string, rhythm: NudgeRhythm) => notifyCall<{ rhythm: NudgeRhythm }>(token, '/settings', 'PUT', { rhythm });
+export const registerPushToken = (token: string, pushToken: string, platform: 'ios' | 'android' | 'other') => notifyCall<{ registered: boolean }>(token, '/push-token', 'POST', { token: pushToken, platform });
+export const removePushToken = (token: string, pushToken: string) => notifyCall<{ removed: boolean }>(token, '/push-token', 'DELETE', { token: pushToken });

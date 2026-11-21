@@ -1,10 +1,9 @@
 import { sendTransactionalEmail } from '../../services/email.service';
 import type { DatabaseClient } from '../../lib/prisma';
 import { asLanguage, type Language } from '../../lib/language';
-import { hashPassword, hashToken, verifyPassword } from './password';
+import { hashToken } from './password';
 
 export type AuthEnvironment = { DB: D1Database; RESEND_API_KEY?: string; EMAIL_FROM?: string };
-export type Credentials = { email: string; password: string };
 
 export class AuthServiceError extends Error {
   constructor(public readonly status: 401 | 404 | 409 | 429 | 503, message: string) {
@@ -78,27 +77,6 @@ export async function verifyCode(db: DatabaseClient, env: AuthEnvironment, email
   if (!user) throw new AuthServiceError(503, 'Account setup is temporarily unavailable. Please try again.');
   try { return { user: { id: user.id, email: user.email }, session: await issueSession(db, user.id) }; }
   catch (error) { console.error('auth.verify-code.failed', { stage: 'session-create', name: error instanceof Error ? error.name : 'unknown' }); throw new AuthServiceError(503, 'Account setup is temporarily unavailable. Please try again.'); }
-}
-
-export async function signUp(db: DatabaseClient, { email, password }: Credentials) {
-  let passwordHash: string;
-  try { passwordHash = await hashPassword(password); }
-  catch (error) { console.error('auth.signup.failed', { stage: 'password-hash', name: error instanceof Error ? error.name : 'unknown' }); throw new AuthServiceError(503, 'Account setup is temporarily unavailable. Please try again.'); }
-  const userId = crypto.randomUUID();
-  try { await db.user.create({ data: { id: userId, email, passwordHash, createdAt: new Date() } }); }
-  catch (error) {
-    if (isUniqueConstraintError(error)) throw new AuthServiceError(409, 'An account with that email already exists');
-    console.error('auth.signup.failed', { stage: 'user-create', name: error instanceof Error ? error.name : 'unknown' });
-    throw new AuthServiceError(503, 'Account setup is temporarily unavailable. Please try again.');
-  }
-  try { return { user: { id: userId, email }, session: await issueSession(db, userId) }; }
-  catch (error) { console.error('auth.signup.failed', { stage: 'session-create', name: error instanceof Error ? error.name : 'unknown' }); throw new AuthServiceError(503, 'Account setup is temporarily unavailable. Please try again.'); }
-}
-
-export async function logIn(db: DatabaseClient, { email, password }: Credentials) {
-  const user = await db.user.findUnique({ where: { email } });
-  if (!user || !(await verifyPassword(password, user.passwordHash))) throw new AuthServiceError(401, 'Email or password is incorrect');
-  return { user: { id: user.id, email: user.email }, session: await issueSession(db, user.id) };
 }
 
 export async function logOut(db: DatabaseClient, token: string) {

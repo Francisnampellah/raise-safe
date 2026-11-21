@@ -3,9 +3,11 @@
 // Runtime types generated with workerd@1.20260923.1 2026-09-26
 interface __BaseEnv_Env {
 	DB: D1Database;
-	AI: Ai;
-	AI_PROVIDER: "gemini";
-	AI_MODEL: "gemini-3.5-flash-lite";
+	AI_PROVIDER: "openai";
+	AI_COACH_MODEL: "gpt-5-mini";
+	AI_SCREENER_MODEL: "gpt-5-nano";
+	AI_PLAN_MODEL: "gpt-5-mini";
+	AI_SUMMARIZER_MODEL: "gpt-5-nano";
 	EMAIL_FROM: "Raise Safe <hello@nampellah.site>";
 	SUPPORT_INBOX: "bnampellah1@gmail.com";
 }
@@ -20,7 +22,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "AI_PROVIDER" | "AI_MODEL" | "EMAIL_FROM" | "SUPPORT_INBOX">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "AI_PROVIDER" | "AI_COACH_MODEL" | "AI_SCREENER_MODEL" | "AI_PLAN_MODEL" | "AI_SUMMARIZER_MODEL" | "EMAIL_FROM" | "SUPPORT_INBOX">> {}
 }
 
 // Begin runtime types

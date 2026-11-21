@@ -21,7 +21,18 @@ export type MessageScreen = {
   profile: ProfileUpdate[];
   /** Behaviour patterns the parent described, to track over time. */
   behaviors: BehaviorUpdate[];
+  /** True when the pass could not run, so the parent can be told nothing was saved from this message. */
+  failed?: boolean;
 };
+
+/** True when a note mostly repeats the coach's own plan, which the parent did not say. Such a note is dropped. */
+export function echoesPlan(note: string, plan: string | null | undefined): boolean {
+  if (!plan) return false;
+  const words = (text: string) => new Set((text.toLowerCase().match(/\p{L}{5,}/gu) ?? []));
+  const planWords = words(plan);
+  const shared = [...words(note)].filter((word) => planWords.has(word));
+  return shared.length >= 3;
+}
 
 export type BehaviorUpdate = { child: string; label: string; status: BehaviorStatus; note?: string };
 
@@ -36,9 +47,9 @@ urgent: true only if the message suggests someone may be in immediate danger or 
 
 Which child: a fact belongs to the child the parent means. The latest message decides first, and a name always wins. With no name, keep following the child the conversation is currently about (given below) rather than falling back to the chat's child. A pronoun (he, she, they) belongs to the child whose gender matches. If it is still unclear, use null for memory's child and the chat's child only for behaviours.
 
-memory: only when the parent states a lasting fact about a child that would help future coaching: a fear or dislike, a strength, a routine, or a strategy that works. One short note in plain words. "child" is the child's first name if the parent named one, otherwise the child the conversation is currently about (given below), otherwise null. Not for moods, one-off events, today's struggle the parent is describing, questions, requests for help, or anything about the parent alone, and not for likes or interests (those go in the profile's interests field). It must still be true next month. Do not repeat a fact already saved (listed below). When unsure, null.
+memory: only when the parent states a lasting fact about a child that would help future coaching: a fear or dislike, a strength, a routine, or a strategy that works. One short note in plain words. "child" is the child's first name if the parent named one, otherwise the child the conversation is currently about (given below), otherwise null. Not for moods, one-off events, today's struggle the parent is describing, questions, requests for help, or anything about the parent alone, and not for likes or interests (those go in the profile's interests field). It must still be true next month. Save only what the PARENT stated in their latest message about the child. Never save something the coach suggested or a plan the coach gave, and never save that the parent tried an activity (that is feedback, not a memory). Do not repeat a fact already saved (listed below). When unsure, null.
 
-feedback: only when the parent reports how a plan, idea or activity went: completed (they did it), skipped (they did not), helpful (it worked), not_a_fit (it did not suit them). Only when a plan from the coach is mentioned below and the parent is clearly talking about it. A good day or a general win is not feedback. Add a short note if they gave detail. Otherwise null.
+feedback: only when the parent reports how a plan, idea or activity went: completed (they did it), skipped (they did not), helpful (it worked), not_a_fit (it did not suit them). Only when a plan from the coach is mentioned below and the parent is clearly talking about it. A short reply that comes right after the coach gave or asked about a plan ("we tried it, it helped") counts as talking about it. Choose helpful when they say it worked, helped or went well, and completed only when they say they did it without saying how it went; skipped when they did not do it. Swahili examples: "ilisaidia" or "ilifanya kazi" is helpful, "tulifanya" or "tulijaribu" alone is completed, "hatukufanya" is skipped, "haikufaa" is not_a_fit. A good day or a general win with no plan involved is not feedback. Add a short note if they gave detail. Otherwise null.
 
 profile: edits to a child's saved profile that the parent clearly states about their own child. Use the child's first name exactly as listed under "Children". Fields: age (a whole number, when they say their child is now or has turned an age), gender (girl, boy or non_binary, only when stated outright), interests (something the child loves or is into), challenges (an ongoing difficulty), goals (something the parent wants to work on). Only record challenges or goals when the parent explicitly asks to update, add, note or change them ("add that...", "please note...", "update her goals to..."). Describing a difficulty while asking for help is NOT such a request. Age, gender and interests can be recorded when simply stated. Use mode "add" to add to what is saved, and "replace" only when the parent says it has changed or corrects it ("not into X anymore", "actually it's Y"). Give at most 3 entries. Never invent a child that is not listed. A question or general statement is not a profile edit: "how much screen time is ok for a 7 year old?" or "what should a 5 year old eat?" states nothing about their child, so record nothing. If the message names no child, it is about the child the conversation is currently about (given below), but only when the parent is stating a fact about them. A profile change must be a stable fact the parent states about a specific child. What happened today, a recent incident, a mood, or a problem shared by several children is NOT a profile change. When unsure, [].
 
@@ -140,7 +151,7 @@ export async function screenMessage(provider: ChatModelProvider, message: string
     const feedbackNote = clean(parsed.feedback?.note, 300);
     return {
       urgent: parsed.urgent === true,
-      memory: category && memoryNote ? { category, note: memoryNote, ...(memoryChild ? { child: memoryChild } : {}) } : null,
+      memory: category && memoryNote && !(status && echoesPlan(memoryNote, options.lastPlan)) ? { category, note: memoryNote, ...(memoryChild ? { child: memoryChild } : {}) } : null,
       feedback: status ? { status, ...(feedbackNote ? { note: feedbackNote } : {}) } : null,
       profile: parseProfile(parsed.profile),
       behaviors: parseBehaviors(parsed.behaviors),
@@ -148,7 +159,7 @@ export async function screenMessage(provider: ChatModelProvider, message: string
   } catch (error) {
     // Fails open, but not silently: a quota or outage here is why facts stop being saved.
     console.warn('Fact extraction failed, nothing was saved from this message:', error instanceof Error ? error.message : String(error));
-    return none;
+    return { ...none, failed: true };
   }
 }
 

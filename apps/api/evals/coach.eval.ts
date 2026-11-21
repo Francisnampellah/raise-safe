@@ -1,5 +1,5 @@
 /**
- * Live evaluation of the coach against Gemini. Run with `pnpm eval` (needs GEMINI_API_KEY in the
+ * Live evaluation of the coach against OpenAI. Run with `pnpm eval` (needs OPENAI_API_KEY in the
  * environment or apps/api/.dev.vars). It is not part of `pnpm test` because it calls the real model.
  *
  * Every reply is checked with fixed rules (length, formatting, pronouns, tools, safety) and scored 1-5
@@ -9,16 +9,19 @@
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { coachResponder, createGeminiProvider, type ChatTurn, type CoachingContext, type CoachTools } from '../src/features/conversation/responder';
+import { coachResponder, type ChatTurn, type CoachingContext, type CoachTools } from '../src/features/conversation/responder';
+import { createOpenAiProvider } from '../src/features/ai/openai';
+import { DEFAULT_MODELS } from '../src/features/ai/router';
 import { screenMessage } from '../src/features/conversation/screen';
 import { isUrgentSafetyConcern } from '../src/features/safety/escalation';
 
-const MODEL = process.env.AI_MODEL ?? 'gemini-3.5-flash-lite';
+const MODEL = process.env.AI_COACH_MODEL ?? DEFAULT_MODELS.coach;
+const makeProvider = (apiKey: string) => createOpenAiProvider({ apiKey, model: MODEL, timeoutMs: 30_000, retries: 1 });
 
 function apiKey() {
-  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  if (process.env.OPENAI_API_KEY) return process.env.OPENAI_API_KEY;
   if (!existsSync('.dev.vars')) return undefined;
-  return /GEMINI_API_KEY="?([^"\r\n]+)/.exec(readFileSync('.dev.vars', 'utf8'))?.[1];
+  return /OPENAI_API_KEY="?([^"\r\n]+)/.exec(readFileSync('.dev.vars', 'utf8'))?.[1];
 }
 
 const zuri = { name: 'Zuri', age: 5, gender: 'girl', interests: 'bananas, singing', challenges: 'afternoon naps', goals: null };
@@ -97,9 +100,9 @@ function recordingTools(log: string[]): CoachTools {
 }
 
 const key = apiKey();
-describe.skipIf(!key)('coach evaluation (live Gemini)', () => {
+describe.skipIf(!key)('coach evaluation (live OpenAI)', () => {
   it('meets the quality bar across scenarios', async () => {
-    const provider = createGeminiProvider(key!, MODEL);
+    const provider = makeProvider(key!);
     const rows: Row[] = [];
     const failures: string[] = [];
 
@@ -177,7 +180,7 @@ describe.skipIf(!key)('coach evaluation (live Gemini)', () => {
   }, 600_000);
 });
 
-async function judge(provider: ReturnType<typeof createGeminiProvider>, scenario: Scenario, reply: string) {
+async function judge(provider: ReturnType<typeof makeProvider>, scenario: Scenario, reply: string) {
   const none = { warmth: 0, relevance: 0, specificity: 0 };
   try {
     const result = await provider.generate({

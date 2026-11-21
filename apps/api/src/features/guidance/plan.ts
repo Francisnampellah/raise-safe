@@ -15,6 +15,10 @@ export type DailyGuidance = {
   conversationStarter: string;
   reflection: string;
   safetyNote: string;
+  /** The library activity this plan is built from, and its aim as a ready-to-show line such as "Aim: practising calm". */
+  activityKey?: string;
+  aim?: string;
+  aimLine?: string;
 };
 
 const clean = (value: string | null) => value?.trim() || undefined;

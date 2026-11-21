@@ -33,7 +33,6 @@ export const childrenRoutes = new Hono<ChildrenContext>();
 childrenRoutes.use('*', requireSession);
 
 childrenRoutes.get('/', (c) => childrenController.list(c));
-childrenRoutes.get('/:id/guidance', zValidator('param', childIdSchema), (c) => childrenController.guidance(c, c.req.valid('param').id));
 childrenRoutes.get('/:id/activity-feedback', zValidator('param', childIdSchema), (c) => childrenController.listFeedback(c, c.req.valid('param').id));
 childrenRoutes.post('/:id/activity-feedback', zValidator('param', childIdSchema), zValidator('json', activityFeedbackSchema), (c) => childrenController.createFeedback(c, c.req.valid('param').id, c.req.valid('json')));
 childrenRoutes.get('/:id/check-ins', zValidator('param', childIdSchema), (c) => childrenController.listCheckIns(c, c.req.valid('param').id));

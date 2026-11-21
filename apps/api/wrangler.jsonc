@@ -4,10 +4,13 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-26",
   "observability": { "enabled": true, "head_sampling_rate": 0.1 },
-  "ai": { "binding": "AI" },
   "vars": {
-    "AI_PROVIDER": "gemini",
-    "AI_MODEL": "gemini-3.5-flash-lite",
+    "AI_PROVIDER": "openai",
+    // PROPOSED models, to be confirmed by the owner. Override any of: AI_COACH_MODEL, AI_SCREENER_MODEL, AI_PLAN_MODEL, AI_SUMMARIZER_MODEL.
+    "AI_COACH_MODEL": "gpt-5-mini",
+    "AI_SCREENER_MODEL": "gpt-5-nano",
+    "AI_PLAN_MODEL": "gpt-5-mini",
+    "AI_SUMMARIZER_MODEL": "gpt-5-nano",
     "EMAIL_FROM": "Raise Safe <hello@nampellah.site>",
     "SUPPORT_INBOX": "bnampellah1@gmail.com"
   },
@@ -19,5 +22,5 @@
       "migrations_dir": "./migrations/d1"
     }
   ],
-  "triggers": { "crons": ["0 * * * *"] }
+  "triggers": { "crons": ["*/5 * * * *"] }
 }

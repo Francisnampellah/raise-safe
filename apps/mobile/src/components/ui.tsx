@@ -5,7 +5,7 @@ import { c, F, shadow } from '../theme';
 import { useT } from '../i18n';
 import { Avatar, CheckIcon, ChevronDown, ChevronLeft, PlusIcon, TabIcon } from './art';
 
-export type AppTab = 'today' | 'reflect' | 'you';
+export type AppTab = 'today' | 'plan' | 'growth' | 'study' | 'profile';
 
 /* ---------- Screen frame ---------- */
 export function Screen({ children, background = c.cream, edges }: { children: ReactNode; background?: string; edges?: Edge[] }) {
@@ -83,6 +83,17 @@ export function OptionPill({ label, selected, onPress, height = 44, fontSize = 1
       ]}
     >
       <Text style={{ fontFamily: selected ? F.fig7 : outlined ? F.fig6 : F.fig5, fontSize, color: selected ? c.white : c.navy }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A quiet "need urgent help?" row for the foot of every tab, so the safety sheet is never more than a scroll away. */
+export function UrgentLink({ onPress }: { onPress: () => void }) {
+  const tr = useT();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: 16 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
+      <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.gray }}>{tr('urgent.link')} <Text style={{ fontFamily: F.fig7, color: c.red }}>{tr('urgent.linkAction')}</Text></Text>
     </Pressable>
   );
 }
@@ -176,10 +187,12 @@ export function SegTabs<T extends string>({ options, value, onChange }: { option
 
 /* ---------- Bottom tab bar ---------- */
 // Coach is reached from the top bar, so it has no tab; none is highlighted while it is open.
-const tabs: { id: AppTab; key: 'tab.today' | 'tab.reflect' | 'tab.you' }[] = [
+const tabs: { id: AppTab; key: 'tab.today' | 'tab.growth' | 'tab.plan' | 'tab.study' | 'tab.profile' }[] = [
   { id: 'today', key: 'tab.today' },
-  { id: 'reflect', key: 'tab.reflect' },
-  { id: 'you', key: 'tab.you' },
+  { id: 'plan', key: 'tab.plan' },
+  { id: 'growth', key: 'tab.growth' },
+  { id: 'study', key: 'tab.study' },
+  { id: 'profile', key: 'tab.profile' },
 ];
 
 export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) => void }) {

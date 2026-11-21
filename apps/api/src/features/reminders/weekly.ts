@@ -31,6 +31,9 @@ export async function sendWeeklyCheckInReminders(env: ReminderEnv, now = new Dat
   for (const preference of results) {
     if (!isScheduledReminderHour(preference, now) || !isDue(preference.lastSentAt, now)) continue;
     try {
+      // Push is the main way the coach reaches a parent. The email is for parents who have no device registered.
+      const pushDevice = await env.DB.prepare('SELECT 1 AS found FROM push_tokens WHERE user_id = ? AND disabled_at IS NULL LIMIT 1').bind(preference.userId).first();
+      if (pushDevice) continue;
       if (await sendReminder(preference.email, preference.language, env)) {
         await env.DB.prepare('UPDATE weekly_reminder_preferences SET last_sent_at = ? WHERE user_id = ?').bind(now.toISOString(), preference.userId).run();
       }
