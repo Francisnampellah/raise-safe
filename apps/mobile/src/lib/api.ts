@@ -75,8 +75,7 @@ export type ChildProgress = { activityUpdates: number; completedActivities: numb
 export type ChatAttachment =
   | { type: 'plan'; plan: DailyGuidance; planId?: string }
   | { type: 'progress'; progress: ChildProgress }
-  | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior' | 'child' | 'checkin' | 'milestone' | 'setting' | 'support'; text: string }
-  | { type: 'switch_child'; childId: string; name: string };
+  | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior' | 'child' | 'checkin' | 'milestone' | 'setting' | 'support'; text: string };
 
 export type ConversationMessage = {
   id: string;
@@ -84,6 +83,8 @@ export type ConversationMessage = {
   content: string;
   source: string | null;
   why: string | null;
+  /** The child this message was about, when the coach could tell. */
+  childId?: string | null;
   attachments?: ChatAttachment[];
   /** True while the coach could not be reached and still owes this message an answer. */
   pending?: boolean;
@@ -255,15 +256,15 @@ export async function getPlans(token: string, childId: string) {
   return body.plans;
 }
 
-export async function getCoachNotes(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/coach-notes`, { headers: { Authorization: `Bearer ${token}` } });
+export async function getCoachNotes(token: string) {
+  const response = await fetch(`${API_URL}/v1/conversation/notes`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await response.json() as { error?: unknown; summary?: string | null };
   if (!response.ok) throw new Error(apiError(body.error, 'Could not load notes'));
   return body.summary ?? null;
 }
 
-export async function clearCoachNotes(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/coach-notes`, {
+export async function clearCoachNotes(token: string) {
+  const response = await fetch(`${API_URL}/v1/conversation/notes`, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ summary: '' }),
@@ -344,8 +345,8 @@ export async function createSupportRequest(token: string, message: string) {
   return body.request;
 }
 
-export async function getConversation(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation`, {
+export async function getConversation(token: string) {
+  const response = await fetch(`${API_URL}/v1/conversation`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const body = await response.json() as { error?: unknown; conversation?: { id: string | null; messages: ConversationMessage[] } };
@@ -356,27 +357,27 @@ export async function getConversation(token: string, childId: string) {
 export type PastChat = { id: string; startedAt: string; messages: number; preview: string };
 
 /** Starts a new chat; the current one is archived and the coach keeps a summary of it. */
-export async function startNewChat(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/archive`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+export async function startNewChat(token: string) {
+  const response = await fetch(`${API_URL}/v1/conversation/archive`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error('Could not start a new chat');
 }
 
-export async function getPastChats(token: string, childId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/archive`, { headers: { Authorization: `Bearer ${token}` } });
+export async function getPastChats(token: string) {
+  const response = await fetch(`${API_URL}/v1/conversation/archive`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await response.json() as { chats?: PastChat[] };
   if (!response.ok || !body.chats) throw new Error('Could not load past chats');
   return body.chats;
 }
 
-export async function getPastChat(token: string, childId: string, chatId: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/archive/${encodeURIComponent(chatId)}`, { headers: { Authorization: `Bearer ${token}` } });
+export async function getPastChat(token: string, chatId: string) {
+  const response = await fetch(`${API_URL}/v1/conversation/archive/${encodeURIComponent(chatId)}`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await response.json() as { messages?: ConversationMessage[] };
   if (!response.ok || !body.messages) throw new Error('Could not load that chat');
   return body.messages;
 }
 
-export async function sendConversationMessage(token: string, childId: string, message: string, language: 'en' | 'sw', date?: string) {
-  const response = await fetch(`${API_URL}/v1/children/${childId}/conversation/messages`, {
+export async function sendConversationMessage(token: string, message: string, language: 'en' | 'sw', date?: string) {
+  const response = await fetch(`${API_URL}/v1/conversation/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, language, ...(date ? { date } : {}) }),

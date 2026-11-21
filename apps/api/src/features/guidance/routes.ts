@@ -42,7 +42,7 @@ planRoutes.post('/:id/plans', zValidator('param', childIdSchema), zValidator('js
   if ((await countGeneratedSince(db, userId, 3_600_000)) >= HOURLY_PLAN_LIMIT) {
     return c.json({ error: 'You’ve made a lot of plans in the last hour. Take a breather and try again soon.' }, 429);
   }
-  const conversation = await db.conversation.findUnique({ where: { userId_childId: { userId, childId } }, select: { id: true, summary: true } });
+  const conversation = await db.conversation.findUnique({ where: { userId }, select: { id: true, summary: true } });
   const bundle = await buildCoachContext(c.env.DB, db, userId, childId, { language, conversation });
   if (!bundle) return c.json({ error: 'Child profile not found' }, 404);
 

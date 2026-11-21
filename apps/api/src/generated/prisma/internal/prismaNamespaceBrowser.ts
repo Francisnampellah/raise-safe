@@ -142,7 +142,6 @@ export type ActivityFeedbackScalarFieldEnum = (typeof ActivityFeedbackScalarFiel
 export const ConversationScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
-  childId: 'childId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   summary: 'summary',
@@ -155,6 +154,7 @@ export type ConversationScalarFieldEnum = (typeof ConversationScalarFieldEnum)[k
 export const ConversationMessageScalarFieldEnum = {
   id: 'id',
   conversationId: 'conversationId',
+  childId: 'childId',
   role: 'role',
   content: 'content',
   source: 'source',

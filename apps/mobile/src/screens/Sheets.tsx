@@ -27,35 +27,6 @@ export function Sheets({ s }: { s: RaiseSafe }) {
         </View>
       </Sheet>
 
-      <Sheet visible={s.sheet === 'switcher'} onClose={close} label={tr('switcher.label')}>
-        <View style={{ gap: 16, paddingHorizontal: 20 }}>
-          <View style={{ gap: 4, paddingHorizontal: 4 }}>
-            <Text nativeID="switcher-title" accessibilityRole="header" style={title}>{tr('switcher.title')}</Text>
-            <Text style={{ fontFamily: F.fig4, fontSize: 15, color: c.gray }}>{tr('switcher.sub')}</Text>
-          </View>
-          <View accessibilityRole="radiogroup" accessibilityLabelledBy="switcher-title" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {s.children.map((item, index) => {
-              const selected = item.id === child?.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => s.selectChild(item)}
-                  style={[{ width: s.children.length === 1 ? '100%' : '31.5%', alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 8, borderRadius: 26, backgroundColor: c.white }, selected ? { borderWidth: 3, borderColor: c.navy } : shadow.card]}
-                >
-                  <Avatar size={64} tone={(['yellow', 'blue', 'sky'] as const)[index % 3]} />
-                  <Text numberOfLines={1} style={{ fontFamily: F.fig7, fontSize: 16, color: c.navy }}>{item.name}</Text>
-                  <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr(item.age !== null ? 'switcher.age' : 'switcher.ageMissing', item.age !== null ? { age: item.age } : undefined)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <PillButton label={tr('switcher.addAnother')} onPress={() => s.openWizard('create')} />
-          {s.children.length === 1 ? <Text style={{ textAlign: 'center', fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr('switcher.oneChild')}</Text> : null}
-        </View>
-      </Sheet>
-
       <Sheet visible={s.sheet === 'delete-child' || isAccount} onClose={s.deleting ? () => undefined : close} label={tr(isAccount ? 'delete.labelAccount' : 'delete.labelProfile')} alert>
         <View style={{ gap: 16, paddingHorizontal: 24 }}>
           <DeleteArt />

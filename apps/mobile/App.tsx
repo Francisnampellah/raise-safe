@@ -6,7 +6,7 @@ import * as SplashScreenNative from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
 import { Fredoka_500Medium, Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
-import { AddChildChip, BackChip, ChildChip, CoachButton, Screen, TabBar, Toast, TopBar } from './src/components/ui';
+import { AddChildChip, BackChip, CoachButton, Screen, TabBar, Toast, TopBar } from './src/components/ui';
 import { SignInScreen, SplashScreen } from './src/screens/AuthScreens';
 import { CoachModal } from './src/screens/CoachScreen';
 import { GrowthScreen, PlanScreen } from './src/screens/PlanScreen';
@@ -48,9 +48,9 @@ function AppFrame({ s }: { s: RaiseSafe }) {
         : null;
   const left = back
     ? <BackChip label={back.label} onPress={back.onPress} />
-    : s.activeChild
-      ? <ChildChip name={s.activeChild.name} onPress={() => s.setSheet('switcher')} />
-      : <AddChildChip onPress={() => s.openWizard('create')} />;
+    : s.children.length === 0
+      ? <AddChildChip onPress={() => s.openWizard('create')} />
+      : null;
 
   return (
     <>

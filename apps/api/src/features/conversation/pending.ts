@@ -24,7 +24,7 @@ export async function processPending(deps: TurnDeps, options: { conversationId?:
     },
     orderBy: { createdAt: 'asc' },
     take: limit,
-    select: { id: true, content: true, createdAt: true, conversation: { select: { id: true, userId: true, childId: true, summary: true, summarizedMessages: true, child: { select: { name: true } } } } },
+    select: { id: true, content: true, createdAt: true, conversation: { select: { id: true, userId: true, summary: true, summarizedMessages: true } } },
   });
 
   let processed = 0;
@@ -40,7 +40,7 @@ export async function processPending(deps: TurnDeps, options: { conversationId?:
     let result;
     try {
       result = await runTurn(deps, {
-        userId: conversation.userId, childId: conversation.childId, childName: conversation.child.name,
+        userId: conversation.userId,
         message: item.content, language: detectLanguage(item.content, asLanguage(undefined)), sentAt: item.createdAt, late: true,
         conversation: { id: conversation.id, summary: conversation.summary, summarizedMessages: conversation.summarizedMessages },
       });
@@ -51,9 +51,9 @@ export async function processPending(deps: TurnDeps, options: { conversationId?:
       await db.conversationMessage.update({ where: { id: item.id }, data: { pending: 1, pendingClaimedAt: null } });
       break;
     }
-    await storeCoachReply(db, conversation.id, result.reply);
+    await storeCoachReply(db, conversation.id, result.reply, result.subjectChildId);
     // If screening failed again for this message, hand it to the screening retry.
-    await db.conversationMessage.update({ where: { id: item.id }, data: { pending: 0, pendingClaimedAt: null, ...(result.notes === 'failed' ? { screenPending: 1 } : {}) } });
+    await db.conversationMessage.update({ where: { id: item.id }, data: { childId: result.subjectChildId, pending: 0, pendingClaimedAt: null, ...(result.notes === 'failed' ? { screenPending: 1 } : {}) } });
     processed += 1;
   }
 
@@ -85,7 +85,7 @@ export async function processScreenRetries(deps: TurnDeps, options: { limit?: nu
     where: { role: 'parent', screenPending: { gt: 0 }, createdAt: { gte: oldest }, OR: [{ screenPending: 1 }, { screenPending: 2, pendingClaimedAt: { lt: stale } }] },
     orderBy: { createdAt: 'asc' },
     take: options.limit ?? 10,
-    select: { id: true, content: true, createdAt: true, conversation: { select: { id: true, userId: true, childId: true, summary: true, summarizedMessages: true, child: { select: { name: true } } } } },
+    select: { id: true, content: true, createdAt: true, childId: true, conversation: { select: { id: true, userId: true, summary: true, summarizedMessages: true } } },
   });
 
   let retried = 0;
@@ -100,7 +100,7 @@ export async function processScreenRetries(deps: TurnDeps, options: { limit?: nu
     let result;
     try {
       result = await runScreenOnly(deps, {
-        userId: conversation.userId, childId: conversation.childId, childName: conversation.child.name,
+        userId: conversation.userId, subjectChildId: item.childId,
         message: item.content, language: detectLanguage(item.content, asLanguage(undefined)), sentAt: item.createdAt,
         conversation: { id: conversation.id, summary: conversation.summary, summarizedMessages: conversation.summarizedMessages },
       });

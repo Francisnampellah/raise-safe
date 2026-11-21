@@ -61,17 +61,6 @@ function SavedChip({ kind, text, tr }: { kind: SavedKind; text: string; tr: Rais
   );
 }
 
-/** The coach offered to look at another child. Tapping it switches; nothing changes until then. */
-function SwitchChip({ name, childId, s }: { name: string; childId: string; s: RaiseSafe }) {
-  const target = s.children.find((child) => child.id === childId);
-  if (!target || target.id === s.activeChild?.id) return null;
-  return (
-    <Pressable accessibilityRole="button" onPress={() => s.selectChild(target)} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.blue }}>
-      <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.white }}>{s.tr('coach.switchTo', { name })}</Text>
-    </Pressable>
-  );
-}
-
 function ProgressCard({ progress, tr }: { progress: Extract<ChatAttachment, { type: 'progress' }>['progress']; tr: RaiseSafe['tr'] }) {
   const stats = [
     { label: tr('coach.stats.activities'), value: progress.activityUpdates },
@@ -205,7 +194,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
         <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 16, paddingHorizontal: 36 }}>
           <ChatEmptyArt />
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('coach.emptyTitle')}</Text>
-          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>{tr('coach.emptySub', { name: child.name })}</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>{s.children.length > 1 ? tr('coach.emptySubFamily') : tr('coach.emptySub', { name: child.name })}</Text>
           <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 10, paddingTop: 4 }}>
             <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.gray }}>{tr('coach.starter.label')}</Text>
             <View accessibilityRole="menu" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
@@ -214,7 +203,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                   key={starter.label}
                   accessibilityRole="button"
                   disabled={s.conversationSending}
-                  onPress={() => void s.sendMessage(tr(starter.message, { name: child.name }))}
+                  onPress={() => void s.sendMessage(tr(starter.message, { name: s.children.length > 1 ? tr('coach.starter.anyChild') : child.name }))}
                   style={{ height: 44, paddingHorizontal: 18, borderRadius: 999, justifyContent: 'center', backgroundColor: index % 2 === 0 ? c.sky : c.butter, opacity: s.conversationSending ? 0.5 : 1 }}
                 >
                   <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>{tr(starter.label)}</Text>
@@ -249,7 +238,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                 <View style={{ marginTop: 4 }}><CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} /></View>
                 <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
-                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} tr={tr} /> : a.type === 'switch_child' ? <SwitchChip key={index} name={a.name} childId={a.childId} s={s} /> : QUIET_KINDS.includes(a.kind) ? null : <SavedChip key={index} kind={a.kind} text={a.text} tr={tr} />))}
+                  {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} tr={tr} /> : QUIET_KINDS.includes(a.kind) ? null : <SavedChip key={index} kind={a.kind} text={a.text} tr={tr} />))}
                 </View>
               </View>
             ),

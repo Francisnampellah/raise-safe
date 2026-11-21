@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { authRoutes } from './features/auth/routes';
 import { childrenRoutes } from './features/children/routes';
-import { conversationRoutes } from './features/conversation/routes';
+import { conversationRoutes, familyConversationRoutes } from './features/conversation/routes';
 import { planRoutes } from './features/guidance/routes';
 import { supportRoutes } from './features/support/routes';
 import { reminderRoutes } from './features/reminders/routes';
@@ -67,6 +67,7 @@ app.get('/v1/health', async (c) => {
 app.route('/v1/auth', authRoutes);
 app.route('/v1/children', childrenRoutes);
 app.route('/v1/children', conversationRoutes);
+app.route('/v1/conversation', familyConversationRoutes);
 app.route('/v1/children', planRoutes);
 app.route('/v1/children', memoryRoutes);
 app.route('/v1/children', behaviorRoutes);

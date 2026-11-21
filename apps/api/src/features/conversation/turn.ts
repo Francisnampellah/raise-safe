@@ -10,7 +10,8 @@ import { openAction } from '../coach/actions';
 import { buildToolbox } from '../coach/tools';
 import { editChildProfile, recordOutcome, saveMemory, type WriteDeps } from '../coach/writes';
 import { buildCoachContext, type CoachBundle } from './context';
-import { coachResponder, firstName, resolveFocus, type ChatAttachment, type CoachReply } from './responder';
+import { coachResponder, firstName, type ChatAttachment, type CoachReply } from './responder';
+import { canSave, decideSubject, guessSubject, needsGuess, subjectGuidance, type RecentTurn, type Subject } from '../coach/subject';
 import { findChildByName, screenMessage, type MessageScreen } from './screen';
 import { refreshSummary } from './summary';
 
@@ -32,8 +33,6 @@ export type TurnDeps = {
 
 export type TurnInput = {
   userId: string;
-  childId: string;
-  childName: string;
   message: string;
   language: Language;
   /** Where the parent is talking from, for example "app". */
@@ -51,7 +50,7 @@ type AnsweredReply = CoachReply & { attachments: ChatAttachment[] };
 
 export type TurnResult =
   | { kind: 'unavailable' }
-  | { kind: 'answered'; reply: AnsweredReply; flagged: boolean; notes: Notes; childDeleted: boolean };
+  | { kind: 'answered'; reply: AnsweredReply; flagged: boolean; notes: Notes; childDeleted: boolean; /** The child this message was about, when that was clear. Stored on the messages so the next one can carry on. */ subjectChildId: string | null };
 
 // Saved chips are shown to the parent, so statuses follow their language.
 const STATUS_TEXT: Record<Language, Record<string, string>> = {
@@ -63,10 +62,10 @@ const statusText = (language: Language, status: string) => STATUS_TEXT[language]
 type Family = CoachBundle['family'];
 
 /** What the screener is told about the family and the conversation so far. */
-function screenOptions(bundle: CoachBundle, input: Pick<TurnInput, 'childName' | 'language'>, focusNames: string[]) {
+function screenOptions(bundle: CoachBundle, input: Pick<TurnInput, 'language'>, focusNames: string[]) {
   const { family, tracked, siblingNotes, context } = bundle;
   const savedFacts: Record<string, string[]> = {};
-  if (context.memories?.length) savedFacts[firstName(input.childName)] = context.memories.map((memory) => memory.note);
+  if (context.memories?.length) savedFacts[firstName(bundle.child.name)] = context.memories.map((memory) => memory.note);
   for (const [id, notes] of siblingNotes) {
     const member = family.find((item) => item.id === id);
     if (member) savedFacts[firstName(member.name)] = notes;
@@ -75,7 +74,7 @@ function screenOptions(bundle: CoachBundle, input: Pick<TurnInput, 'childName' |
     recent: (context.history ?? []).slice(-4).map((turn) => `${turn.role === 'parent' ? 'Parent' : 'Coach'}: ${turn.content}`),
     lastPlan: context.lastPlan?.activity ?? null,
     children: family.map((member) => firstName(member.name)),
-    activeChild: firstName(input.childName),
+    activeChild: focusNames[0] ?? '',
     focus: focusNames.join(' and '),
     profiles: family.map((member) => ({ name: firstName(member.name), age: member.age, gender: member.gender })),
     memories: savedFacts,
@@ -123,44 +122,73 @@ async function applyScreen(
   return chips;
 }
 
+/** The latest messages of the conversation, oldest first, with the child each one was about. */
+async function recentTurns(db: DatabaseClient, conversationId: string, before?: Date): Promise<RecentTurn[]> {
+  const rows = await db.conversationMessage.findMany({
+    where: { conversationId, archivedAt: null, ...(before ? { createdAt: { lt: before } } : {}) },
+    orderBy: { createdAt: 'desc' }, take: 12, select: { role: true, content: true, childId: true, createdAt: true },
+  });
+  return rows.reverse().map((row) => ({ role: row.role === 'parent' ? 'parent' as const : 'coach' as const, content: row.content, childId: row.childId, at: row.createdAt }));
+}
+
+/** Works out who a message is about: names and the only child in code, the thread if it is fresh, the model for pronouns, otherwise ask. */
+export async function resolveSubject(deps: TurnDeps, input: Pick<TurnInput, 'userId' | 'message' | 'sentAt' | 'conversation'> & { late?: boolean }) {
+  const { db, router } = deps;
+  const family = await db.child.findMany({ where: { userId: input.userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, age: true, gender: true } });
+  const turns = await recentTurns(db, input.conversation.id, input.late ? input.sentAt : undefined);
+  const now = input.late ? input.sentAt : new Date();
+  const guess = router.configured && needsGuess(input.message, family, turns, now)
+    ? await guessSubject(router.for('screener')!, { message: input.message, family, turns })
+    : null;
+  return { subject: decideSubject({ message: input.message, family, turns, now, guess }), family, turns };
+}
+
 export async function runTurn(deps: TurnDeps, input: TurnInput): Promise<TurnResult> {
   const { db, d1, router } = deps;
-  const { userId, childId, message, language, conversation } = input;
+  const { userId, message, language, conversation } = input;
   const writes: WriteDeps = { db, d1, userId };
 
   // Keyword safety runs first and never waits for a model.
   if (isUrgentSafetyConcern(message)) {
     const reply = createSafetyEscalationReply(language, { sentToModel: false });
-    return { kind: 'answered', reply: { ...reply, attachments: [] }, flagged: true, notes: 'on', childDeleted: false };
+    return { kind: 'answered', reply: { ...reply, attachments: [] }, flagged: true, notes: 'on', childDeleted: false, subjectChildId: null };
   }
 
-  const bundle = await buildCoachContext(d1, db, userId, childId, { language, query: message, conversation, before: input.late ? input.sentAt : undefined });
+  const { subject, family: roster, turns } = await resolveSubject(deps, input);
+  const bundle = await buildCoachContext(d1, db, userId, subject, { language, query: message, conversation, before: input.late ? input.sentAt : undefined });
   if (!bundle) return { kind: 'unavailable' };
   const { family } = bundle;
   const waiting = await openAction(writes);
+  const subjectNames = subject.children.map((member) => firstName(member.name));
   const context = {
     ...bundle.context,
+    focusNames: canSave(subject) ? subjectNames : [],
+    subjectGuidance: subjectGuidance(subject, roster),
     ...(waiting ? { pendingAction: { id: waiting.id, summary: waiting.summary } } : {}),
     ...(input.late ? { lateness: { minutes: Math.max(1, (Date.now() - input.sentAt.getTime()) / 60_000) } } : {}),
   };
-
-  // The screening pass records facts, so it must follow the child the coach is answering about, not just the chat's own child.
-  const focus = resolveFocus(message, context);
-  const focusChild = focus.names.length === 1 ? family.find((member) => firstName(member.name).toLowerCase() === focus.names[0]!.toLowerCase()) : undefined;
+  // Only a child that is clearly the subject is written to. A guess or a question never saves anything.
+  const subjectChild = canSave(subject) && subject.children.length === 1 ? family.find((member) => member.id === subject.children[0]!.id) : undefined;
+  const subjectChildId = subjectChild?.id ?? null;
 
   const provider = router.for('coach');
   const toolbox = buildToolbox({
-    deps: writes, currentChildId: childId, family, context, language, channel: input.channel ?? 'app', turnStartedAt: input.sentAt,
-    progress: { async getProgress() { return (await childrenService.getProgress(db, d1, userId, childId))!; } },
+    deps: writes, currentChildId: subjectChildId, family, context, language, channel: input.channel ?? 'app', turnStartedAt: input.sentAt,
+    progress: { async getProgress() { return (await childrenService.getProgress(db, d1, userId, subjectChildId ?? bundle.child.id))!; } },
     supportEnv: deps.supportEnv ?? {},
   });
   // A second, cheaper pass runs beside the reply. It double-checks safety, catching phrasing the keywords miss,
   // and picks out lasting facts and plan outcomes to record. It is the only part that flags urgent messages.
   const screener = router.configured ? router.for('screener') : undefined;
   if (!screener) console.warn('Fact extraction is off, so nothing will be saved from chats: it needs AI_PROVIDER=openai and an OPENAI_API_KEY secret.');
+  // If the parent's last message was about a child that was not yet clear, and this one settles it, screen both together
+  // so what they said earlier is not lost.
+  const lastParent = [...turns].reverse().find((turn) => turn.role === 'parent');
+  const earlier = canSave(subject) && lastParent && !lastParent.childId && Date.now() - lastParent.at.getTime() < 15 * 60_000 ? lastParent.content : null;
+  const screenText = earlier ? `${earlier}\n${message}` : message;
   const [reply, screen] = await Promise.all([
     coachResponder.reply(message, context, provider, toolbox),
-    screener ? screenMessage(screener, message, screenOptions(bundle, input, focus.names)) : Promise.resolve(null),
+    screener ? screenMessage(screener, screenText, screenOptions(bundle, input, subjectNames)) : Promise.resolve(null),
   ]);
 
   const flagged = screen?.urgent === true;
@@ -171,22 +199,24 @@ export async function runTurn(deps: TurnDeps, input: TurnInput): Promise<TurnRes
     ? { ...createSafetyEscalationReply(language, { sentToModel: true }), attachments: [] }
     : { ...reply, attachments: [...(reply.attachments ?? [])] };
 
-  if (!flagged && screen) {
-    finalReply.attachments.push(...await applyScreen(deps, writes, { screen, family, childId, focusChild, lastPlan: context.lastPlan, language, childDeleted: toolbox.state.currentChildDeleted }));
+  if (!flagged && screen && canSave(subject)) {
+    finalReply.attachments.push(...await applyScreen(deps, writes, { screen, family, childId: subjectChild?.id ?? bundle.child.id, focusChild: subjectChild, lastPlan: context.lastPlan, language, childDeleted: toolbox.state.currentChildDeleted }));
   }
 
   if (!flagged && !toolbox.state.currentChildDeleted) {
     for (const attachment of finalReply.attachments) {
       if (attachment.type !== 'plan') continue;
-      const stored = await savePlan(db, { userId, childId, dateKey: dateKeyOrToday(input.date), source: 'chat', language, plan: attachment.plan });
+      const planChild = subjectChild ?? (family.length === 1 ? family[0] : undefined);
+      if (!planChild) continue;
+      const stored = await savePlan(db, { userId, childId: planChild.id, dateKey: dateKeyOrToday(input.date), source: 'chat', language, plan: attachment.plan });
       attachment.planId = stored.id;
     }
-    deps.defer(refreshSummary(db, conversation, input.childName, router.for('summarizer'), language).catch(() => undefined));
+    deps.defer(refreshSummary(db, conversation, family.map((member) => member.name), router.for('summarizer'), language).catch(() => undefined));
   }
 
   // on: facts were checked and saved. off: no screener is configured. failed: it ran into an error for this message.
   const notes: Notes = !screener ? 'off' : screen?.failed ? 'failed' : 'on';
-  return { kind: 'answered', reply: finalReply, flagged, notes, childDeleted: toolbox.state.currentChildDeleted };
+  return { kind: 'answered', reply: finalReply, flagged, notes, childDeleted: toolbox.state.currentChildDeleted, subjectChildId: toolbox.state.currentChildDeleted ? null : subjectChildId };
 }
 
 export type ScreenRetryResult = { kind: 'saved' } | { kind: 'urgent'; reply: AnsweredReply } | { kind: 'failed' } | { kind: 'skipped' };
@@ -195,27 +225,30 @@ export type ScreenRetryResult = { kind: 'saved' } | { kind: 'urgent'; reply: Ans
  * Screens a message again after the first attempt failed: looks for danger and records facts, with no reply.
  * A danger signal found late produces a safety message for the conversation.
  */
-export async function runScreenOnly(deps: TurnDeps, input: Omit<TurnInput, 'late' | 'date' | 'channel'>): Promise<ScreenRetryResult> {
+export async function runScreenOnly(deps: TurnDeps, input: Omit<TurnInput, 'late' | 'date' | 'channel'> & { subjectChildId: string | null }): Promise<ScreenRetryResult> {
   const { db, d1, router } = deps;
   const screener = router.configured ? router.for('screener') : undefined;
   if (!screener) return { kind: 'failed' };
   const writes: WriteDeps = { db, d1, userId: input.userId };
-  const bundle = await buildCoachContext(d1, db, input.userId, input.childId, { language: input.language, query: input.message, conversation: input.conversation, before: input.sentAt });
+  // The message is screened for the child it was stored against. If that was never clear, only danger is checked.
+  const family = await db.child.findMany({ where: { userId: input.userId }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, age: true, gender: true } });
+  const stored = family.find((member) => member.id === input.subjectChildId);
+  const subject: Subject = stored ? { mode: 'named', children: [stored], candidates: [] } : { mode: 'general', children: [], candidates: [] };
+  const bundle = await buildCoachContext(d1, db, input.userId, subject, { language: input.language, query: input.message, conversation: input.conversation, before: input.sentAt });
   if (!bundle) return { kind: 'skipped' };
-  const focus = resolveFocus(input.message, bundle.context);
-  const focusChild = focus.names.length === 1 ? bundle.family.find((member) => firstName(member.name).toLowerCase() === focus.names[0]!.toLowerCase()) : undefined;
-  const screen = await screenMessage(screener, input.message, screenOptions(bundle, input, focus.names));
+  const names = stored ? [firstName(stored.name)] : [];
+  const screen = await screenMessage(screener, input.message, screenOptions(bundle, input, names));
   if (screen.failed) return { kind: 'failed' };
   if (screen.urgent) return { kind: 'urgent', reply: { ...createSafetyEscalationReply(input.language, { sentToModel: true }), attachments: [] } };
-  await applyScreen(deps, writes, { screen, family: bundle.family, childId: input.childId, focusChild, lastPlan: bundle.context.lastPlan, language: input.language, childDeleted: false });
+  if (stored) await applyScreen(deps, writes, { screen, family: bundle.family, childId: stored.id, focusChild: bundle.family.find((member) => member.id === stored.id), lastPlan: bundle.context.lastPlan, language: input.language, childDeleted: false });
   return { kind: 'saved' };
 }
 
 /** Stores the coach's side of a turn. */
-export async function storeCoachReply(db: DatabaseClient, conversationId: string, reply: CoachReply) {
+export async function storeCoachReply(db: DatabaseClient, conversationId: string, reply: CoachReply, childId: string | null = null) {
   return db.conversationMessage.create({
     data: {
-      id: crypto.randomUUID(), conversationId, role: 'coach', content: reply.content, source: reply.source, why: reply.why,
+      id: crypto.randomUUID(), conversationId, childId, role: 'coach', content: reply.content, source: reply.source, why: reply.why,
       attachments: reply.attachments?.length ? JSON.stringify(reply.attachments) : null, createdAt: new Date(),
     },
     select: { id: true, role: true, content: true, source: true, why: true, attachments: true, createdAt: true, pending: true },

@@ -53,24 +53,24 @@ model Session {
 }
 
 model Child {
-  id               String             @id
-  userId           String             @map("user_id")
-  name             String
-  age              Int?
-  gender           String?
-  interests        String?
-  challenges       String?
-  goals            String?
-  createdAt        DateTime           @map("created_at")
-  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  activityFeedback ActivityFeedback[]
-  conversations    Conversation[]
-  memories         ChildMemory[]
-  behaviors        ChildBehavior[]
-  checkIns         WeeklyCheckIn[]
-  plans            Plan[]
-  nudges           Nudge[]
-  milestones       MilestoneRecord[]
+  id                   String                @id
+  userId               String                @map("user_id")
+  name                 String
+  age                  Int?
+  gender               String?
+  interests            String?
+  challenges           String?
+  goals                String?
+  createdAt            DateTime              @map("created_at")
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityFeedback     ActivityFeedback[]
+  conversationMessages ConversationMessage[]
+  memories             ChildMemory[]
+  behaviors            ChildBehavior[]
+  checkIns             WeeklyCheckIn[]
+  plans                Plan[]
+  nudges               Nudge[]
+  milestones           MilestoneRecord[]
 
   @@index([userId], map: "idx_children_user_id")
   @@map("children")
@@ -100,23 +100,22 @@ model ActivityFeedback {
 model Conversation {
   id                 String                @id
   userId             String                @map("user_id")
-  childId            String                @map("child_id")
   createdAt          DateTime              @map("created_at")
   updatedAt          DateTime              @map("updated_at")
   summary            String?
   summarizedMessages Int                   @default(0) @map("summarized_messages")
   user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  child              Child                 @relation(fields: [childId], references: [id], onDelete: Cascade)
   messages           ConversationMessage[]
 
-  @@unique([userId, childId])
-  @@index([userId, childId], map: "idx_conversations_user_child")
+  @@unique([userId])
   @@map("conversations")
 }
 
 model ConversationMessage {
   id               String       @id
   conversationId   String       @map("conversation_id")
+  /// The child this message was about, when that was clear. Null for general talk.
+  childId          String?      @map("child_id")
   role             String
   content          String
   source           String?
@@ -135,6 +134,7 @@ model ConversationMessage {
   /// 1 when screening could not run and should be retried by the job.
   screenPending    Int          @default(0) @map("screen_pending")
   conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  child            Child?       @relation(fields: [childId], references: [id], onDelete: SetNull)
 
   @@index([pending, createdAt], map: "idx_conversation_messages_pending")
   @@index([screenPending, createdAt], map: "idx_conversation_messages_screen_pending")

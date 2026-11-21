@@ -17,7 +17,7 @@ import type { AppTab } from '../components/ui';
 
 const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-export type Sheet = null | 'urgent' | 'switcher' | 'delete-child' | 'delete-account';
+export type Sheet = null | 'urgent' | 'delete-child' | 'delete-account';
 export type WizardMode = null | 'create' | 'edit';
 
 export function useRaiseSafe() {
@@ -156,9 +156,17 @@ export function useRaiseSafe() {
     finally { setFeedbackLoading(false); }
   }, [errorText]);
 
-  const loadConversation = useCallback(async (childId: string, t: string) => {
+  // The chat is one for the whole family. The pages that show a single child (Today, Plan, Growth) quietly follow whichever
+  // child the coach last talked about, so there is nothing for the parent to pick.
+  const followRef = useRef<(childId: string) => void>(() => undefined);
+  const followChat = useCallback((list: ConversationMessage[]) => {
+    const last = [...list].reverse().find((m) => m.role === 'coach' && m.childId);
+    if (last?.childId) followRef.current(last.childId);
+  }, []);
+
+  const loadConversation = useCallback(async (_childId: string, t: string) => {
     setConversationLoading(true); setConversationError('');
-    try { setMessages((await getConversation(t, childId)).messages); }
+    try { setMessages((await getConversation(t)).messages); }
     catch (error) { setConversationError(errorText(error, 'error.conversationLoad')); }
     finally { setConversationLoading(false); }
   }, [errorText]);
@@ -203,7 +211,7 @@ export function useRaiseSafe() {
     void getDevelopment(t, childId, languageRef.current).then(setDevelopment).catch(() => undefined);
     void getChildMemories(t, childId).then(setMemories).catch(() => setMemoryError(tr('error.memoriesLoad')));
     void loadHistory(childId);
-    void getCoachNotes(t, childId).then(setCoachNotes).catch(() => undefined);
+    void getCoachNotes(t).then(setCoachNotes).catch(() => undefined);
   }, [loadFeedback, loadConversation, loadProgress, tr, loadHistory]);
 
   const resetChildData = () => {
@@ -250,11 +258,10 @@ export function useRaiseSafe() {
   // While the coach owes the parent an answer, check back every so often so the reply appears on its own.
   const hasWaiting = messages.some((m) => m.pending);
   useEffect(() => {
-    if (!hasWaiting || !token || !activeChild) return;
-    const childId = activeChild.id;
-    const timer = setInterval(() => { void getConversation(token, childId).then((c) => { if (activeChildRef.current?.id === childId) setMessages(c.messages); }).catch(() => undefined); }, 20_000);
+    if (!hasWaiting || !token) return;
+    const timer = setInterval(() => { void getConversation(token).then((c) => { setMessages(c.messages); followChat(c.messages); }).catch(() => undefined); }, 20_000);
     return () => clearInterval(timer);
-  }, [hasWaiting, token, activeChild?.id]);
+  }, [hasWaiting, token, followChat]);
 
   useEffect(() => {
     void (async () => {
@@ -375,6 +382,13 @@ export function useRaiseSafe() {
     if (token) loadChildData(child.id, token);
   };
 
+  useEffect(() => {
+    followRef.current = (childId) => {
+      const target = children.find((child) => child.id === childId);
+      if (target && target.id !== activeChildRef.current?.id) selectChild(target);
+    };
+  });
+
   const openKidsDetail = (child: Child) => {
     selectChild(child);
     setKidsDetailOpen(true);
@@ -447,7 +461,7 @@ export function useRaiseSafe() {
 
   /* ---------- coach ---------- */
   const sendMessage = async (quick?: string) => {
-    if (!token || !activeChild) return;
+    if (!token) return;
     const text = (quick ?? draft).trim();
     if (!text) { setConversationError(tr('error.messageEmpty')); return; }
     if (text.length > 1000) { setConversationError(tr('error.messageLong')); return; }
@@ -457,17 +471,18 @@ export function useRaiseSafe() {
     setMessages((list) => [...list, { id: pendingId, role: 'parent', content: text, source: null, why: null, createdAt: new Date().toISOString() }]);
     setDraft('');
     try {
-      const result = await sendConversationMessage(token, activeChild.id, text, languageRef.current, todayKey());
+      const result = await sendConversationMessage(token, text, languageRef.current, todayKey());
       const created = result.messages;
       setMessages((list) => [...list.filter((m) => m.id !== pendingId), ...created]);
+      followChat(created);
       // The server detects the language of each message; the interface follows it.
       applyLanguage(result.language);
       // If the notes check failed for this message, say so, rather than letting the parent think it was remembered.
       if (result.notes === 'failed') setToast(tr('toast.notesFailed'));
       else if (result.notes === 'off' && !result.pending) setToast(tr('toast.notesOff'));
       // Earlier waiting messages were answered during this send; reload so they show as answered.
-      if (result.resolvedPending) void getConversation(token, activeChild.id).then((c) => setMessages(c.messages)).catch(() => undefined);
-      void getCoachNotes(token, activeChild.id).then(setCoachNotes).catch(() => undefined);
+      if (result.resolvedPending) void getConversation(token).then((c) => setMessages(c.messages)).catch(() => undefined);
+      void getCoachNotes(token).then(setCoachNotes).catch(() => undefined);
       // A plan made in chat becomes today's plan, so it can be rated from the Today tab too.
       const plan = created.flatMap((m) => m.attachments ?? []).find((a) => a.type === 'plan');
       if (plan?.type === 'plan') {
@@ -507,22 +522,22 @@ export function useRaiseSafe() {
   };
 
   const newChat = async () => {
-    if (!token || !activeChild || conversationSending) return;
+    if (!token || conversationSending) return;
     setConversationError('');
-    try { await startNewChat(token, activeChild.id); setMessages([]); setSafetyMode(false); setPastChats(null); }
+    try { await startNewChat(token); setMessages([]); setSafetyMode(false); setPastChats(null); }
     catch (error) { setConversationError(errorText(error, 'error.newChat')); }
   };
 
   /** Past chats are archived, not deleted; this opens the list, and `viewPastChat` shows one read-only. */
   const openHistory = async () => {
-    if (!token || !activeChild) return;
+    if (!token) return;
     setHistoryOpen(true); setViewedChat(null); setConversationError('');
-    try { setPastChats(await getPastChats(token, activeChild.id)); }
+    try { setPastChats(await getPastChats(token)); }
     catch (error) { setConversationError(errorText(error, 'error.pastChats')); setPastChats([]); }
   };
   const viewPastChat = async (chat: PastChat) => {
-    if (!token || !activeChild) return;
-    try { setViewedChat({ chat, messages: await getPastChat(token, activeChild.id, chat.id) }); }
+    if (!token) return;
+    try { setViewedChat({ chat, messages: await getPastChat(token, chat.id) }); }
     catch (error) { setConversationError(errorText(error, 'error.pastChat')); }
   };
   const closeHistory = () => { if (viewedChat) setViewedChat(null); else setHistoryOpen(false); };
@@ -597,11 +612,10 @@ export function useRaiseSafe() {
 
   const removeBehavior = (id: string, label = '') => confirmRemove(label, () => void doRemoveBehavior(id));
   const clearNotes = () => {
-    if (!token || !activeChild) return;
-    const childId = activeChild.id;
+    if (!token) return;
     Alert.alert(tr('notes.clearTitle'), tr('notes.clearBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
-      { text: tr('common.delete'), style: 'destructive', onPress: () => void clearCoachNotes(token, childId).then(() => setCoachNotes(null)).catch(() => setToast(tr('error.connection'))) },
+      { text: tr('common.delete'), style: 'destructive', onPress: () => void clearCoachNotes(token).then(() => setCoachNotes(null)).catch(() => setToast(tr('error.connection'))) },
     ]);
   };
   const removeMemory = (id: string, note = '') => confirmRemove(note, () => void doRemoveMemory(id));
@@ -624,16 +638,15 @@ export function useRaiseSafe() {
 
   const openCoach = () => {
     setCoachOpen(true); setHistoryOpen(false); setViewedChat(null);
-    if (token && activeChild) void loadConversation(activeChild.id, token);
+    if (token) void loadConversation('', token);
   };
   const closeCoach = () => setCoachOpen(false);
 
   // A message the coach started can arrive while the app is closed. Reload the open chat when the app comes back,
   // and when a notification arrives while it is open.
   const refreshChat = useCallback(() => {
-    const child = activeChildRef.current;
-    if (token && child) void getConversation(token, child.id).then((c) => { if (activeChildRef.current?.id === child.id) setMessages(c.messages); }).catch(() => undefined);
-  }, [token]);
+    if (token) void getConversation(token).then((c) => { setMessages(c.messages); followChat(c.messages); }).catch(() => undefined);
+  }, [token, followChat]);
   useEffect(() => {
     const appState = AppState.addEventListener('change', (state) => { if (state === 'active') refreshChat(); });
     const received = onNotificationReceived(refreshChat);

@@ -14,12 +14,12 @@ export async function familyNames(db: DatabaseClient, conversationId: string): P
 }
 
 /** Folds messages older than the recent window into the conversation summary, off the request path. */
-export async function refreshSummary(db: DatabaseClient, conversation: { id: string; summary: string | null; summarizedMessages: number }, childName: string, provider: ChatModelProvider | undefined, language: Language = 'en') {
+export async function refreshSummary(db: DatabaseClient, conversation: { id: string; summary: string | null; summarizedMessages: number }, familyFirstNames: string[], provider: ChatModelProvider | undefined, language: Language = 'en') {
   if (!provider) return;
   const total = await db.conversationMessage.count({ where: { conversationId: conversation.id, archivedAt: null } });
   const foldUpTo = total - RECENT_MESSAGES;
   if (foldUpTo - conversation.summarizedMessages < SUMMARY_BATCH) return;
   const older = await db.conversationMessage.findMany({ where: { conversationId: conversation.id, archivedAt: null }, orderBy: { createdAt: 'asc' }, skip: conversation.summarizedMessages, take: foldUpTo - conversation.summarizedMessages, select: { role: true, content: true } });
-  const summary = await summarizeConversation(provider, conversation.summary, older.map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })), childName, await familyNames(db, conversation.id), language);
+  const summary = await summarizeConversation(provider, conversation.summary, older.map((turn) => ({ role: turn.role === 'parent' ? 'parent' : 'coach', content: turn.content })), familyFirstNames.length === 1 ? familyFirstNames[0]! : '', familyFirstNames, language);
   if (summary) await db.conversation.update({ where: { id: conversation.id }, data: { summary, summarizedMessages: foldUpTo } });
 }

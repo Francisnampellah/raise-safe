@@ -187,11 +187,11 @@ export async function setWeeklyReminder(deps: WriteDeps, preference: WeeklyRemin
 
 export async function readCoachNotes(deps: WriteDeps, childId: string): Promise<string | null | undefined> {
   if (!(await owns(deps, childId))) return undefined;
-  const conversation = await deps.db.conversation.findUnique({ where: { userId_childId: { userId: deps.userId, childId } }, select: { summary: true } });
+  const conversation = await deps.db.conversation.findUnique({ where: { userId: deps.userId }, select: { summary: true } });
   return conversation?.summary ?? null;
 }
 
 export async function clearCoachNotes(deps: WriteDeps, childId: string): Promise<boolean> {
-  const updated = await deps.db.conversation.updateMany({ where: { userId: deps.userId, childId }, data: { summary: null } });
+  const updated = await deps.db.conversation.updateMany({ where: { userId: deps.userId }, data: { summary: null } });
   return updated.count > 0;
 }

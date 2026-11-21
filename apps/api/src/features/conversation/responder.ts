@@ -27,6 +27,14 @@ export type CoachingContext = GuidanceProfile & {
   openNudge?: { kind: 'followup' | 'checkin' | 'topic' };
   /** The message being answered, so a tool can check what the parent actually asked for. */
   parentMessage?: string;
+  /** Who the message is about, decided in code before the coach answers. */
+  subjectMode?: 'named' | 'only' | 'continuing' | 'inferred' | 'ask' | 'general';
+  /** False when the subject is a guess or unclear, so nothing may be saved about any child this turn. */
+  canSaveFacts?: boolean;
+  /** First names the message is about, when the chat resolved them. Empty means none is clear. */
+  focusNames?: string[];
+  /** Replaces the default focus line when the chat has resolved who the message is about. */
+  subjectGuidance?: string;
   /** Milestones near the child's age that the parent has not answered yet, and any worth gently mentioning to a clinic. */
   milestones?: { ask: { key: string; text: string }[]; watch: { key: string; text: string; reason: 'past_typical' | 'lost' }[] };
   /** Reference notes (paraphrased from parenting and child-development sources) that match this message. */
@@ -46,8 +54,6 @@ export type ChatAttachment =
   | { type: 'plan'; plan: DailyGuidance; /** Set once the plan is stored, so a rating can be tied to it. */ planId?: string }
   | { type: 'progress'; progress: ChildProgress }
   | { type: 'saved'; kind: 'memory' | 'feedback' | 'profile' | 'behavior' | 'child' | 'checkin' | 'milestone' | 'setting' | 'support'; text: string }
-  /** Asks the app to show another child. Channels without a child switcher ignore it. */
-  | { type: 'switch_child'; childId: string; name: string };
 
 export type CoachReply = {
   /** True when no real answer could be produced. The caller keeps the message and answers it later; `content` is not for the parent. */
@@ -216,6 +222,7 @@ export function coreToolbox(context: CoachingContext, tools?: CoachTools): Toolb
     declarations: CORE_TOOL_DECLARATIONS,
     async run(call) {
       if (call.name === 'create_plan') {
+        if (context.canSaveFacts === false) return { response: { status: 'not_yet', hint: 'You do not yet know which child the parent means. Ask them first and do not make a plan until they answer.' } };
         if (!planAllowed(context.parentMessage, context.history)) return { response: { status: 'not_yet', hint: 'The parent has not asked for a plan and has not agreed to one. Do not create a plan. Reply to what they said. If they only said yes or ok to a general invitation, ask one short, open question about what they would like to talk about. Offer a plan only after you understand what is going on.' } };
         const plan = {
           dailyFocus: field(call.args.daily_focus), activity: field(call.args.activity),
@@ -301,7 +308,7 @@ function withinOneEdit(a: string, b: string): boolean {
  * The children a message names. Exact first names win; otherwise a word one letter off a unique name
  * ("Joavani" for Joavany) counts, so a typo does not silently fall back to the chat's own child.
  */
-function namedIn(text: string, names: string[]): string[] {
+export function namedIn(text: string, names: string[]): string[] {
   const exact = names.filter((name) => mentions(text, name));
   if (exact.length) return exact;
   const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
@@ -407,7 +414,7 @@ function normalizedRequest(parentMessage: string, context: CoachingContext): Nor
   const history = toModelTurns(context.history);
   // The current message is sent as its own turn; if the stored history already ended on a parent turn, merge to keep roles alternating.
   return {
-    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context, resolveFocus(parentMessage, context).names)}${focusGuidance(parentMessage, context)}${turnGuidance(parentMessage, context.history)}${languageGuidance(context.language ?? 'en')}${latenessGuidance(context.lateness, context.language ?? 'en')}${confirmationGuidance(context.pendingAction)}${nudgeGuidance(context.openNudge)}${milestoneGuidance(context.milestones)}`,
+    system: `${SYSTEM_PROMPT}\n\n${profileBlock(context, context.focusNames ?? resolveFocus(parentMessage, context).names)}${context.subjectGuidance ?? focusGuidance(parentMessage, context)}${turnGuidance(parentMessage, context.history)}${languageGuidance(context.language ?? 'en')}${latenessGuidance(context.lateness, context.language ?? 'en')}${confirmationGuidance(context.pendingAction)}${nudgeGuidance(context.openNudge)}${milestoneGuidance(context.milestones)}`,
     prompt: parentMessage.trim(),
     ...(history.length ? { history } : {}),
     temperature: 0.8,
@@ -450,7 +457,7 @@ export async function summarizeConversation(provider: ChatModelProvider, previou
   const transcript = turns.map((turn) => `${turn.role === 'parent' ? 'Parent' : 'Coach'}: ${turn.content.replace(STORED_DISCLAIMER, '').trim().slice(0, TURN_CHARACTERS)}`).join('\n');
   const result = await provider.generate({
     system: SUMMARY_PROMPT,
-    prompt: `Child's first name: ${firstName(childName)}${family.length > 1 ? `\nAll the parent's children: ${family.map(firstName).join(', ')}` : ''}\nWrite the notes in ${languageName(language)}.\n\nPrevious notes:\n${previous?.trim() || '(none yet)'}\n\nNew conversation:\n${transcript}\n\nUpdated notes:`,
+    prompt: `${childName ? `Child's first name: ${firstName(childName)}\n` : ''}${family.length > 1 ? `All the parent's children: ${family.map(firstName).join(', ')}. The chat covers all of them, so start each note with the name of the child it is about.\n` : ''}Write the notes in ${languageName(language)}.\n\nPrevious notes:\n${previous?.trim() || '(none yet)'}\n\nNew conversation:\n${transcript}\n\nUpdated notes:`,
     temperature: 0.2,
     maxTokens: 300,
   });

@@ -250,7 +250,7 @@ export type ChildWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"Child"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   activityFeedback?: Prisma.ActivityFeedbackListRelationFilter
-  conversations?: Prisma.ConversationListRelationFilter
+  conversationMessages?: Prisma.ConversationMessageListRelationFilter
   memories?: Prisma.ChildMemoryListRelationFilter
   behaviors?: Prisma.ChildBehaviorListRelationFilter
   checkIns?: Prisma.WeeklyCheckInListRelationFilter
@@ -271,7 +271,7 @@ export type ChildOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   activityFeedback?: Prisma.ActivityFeedbackOrderByRelationAggregateInput
-  conversations?: Prisma.ConversationOrderByRelationAggregateInput
+  conversationMessages?: Prisma.ConversationMessageOrderByRelationAggregateInput
   memories?: Prisma.ChildMemoryOrderByRelationAggregateInput
   behaviors?: Prisma.ChildBehaviorOrderByRelationAggregateInput
   checkIns?: Prisma.WeeklyCheckInOrderByRelationAggregateInput
@@ -295,7 +295,7 @@ export type ChildWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Child"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   activityFeedback?: Prisma.ActivityFeedbackListRelationFilter
-  conversations?: Prisma.ConversationListRelationFilter
+  conversationMessages?: Prisma.ConversationMessageListRelationFilter
   memories?: Prisma.ChildMemoryListRelationFilter
   behaviors?: Prisma.ChildBehaviorListRelationFilter
   checkIns?: Prisma.WeeklyCheckInListRelationFilter
@@ -347,7 +347,7 @@ export type ChildCreateInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
@@ -367,7 +367,7 @@ export type ChildUncheckedCreateInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
@@ -387,7 +387,7 @@ export type ChildUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
@@ -407,7 +407,7 @@ export type ChildUncheckedUpdateInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
@@ -510,6 +510,11 @@ export type ChildScalarRelationFilter = {
   isNot?: Prisma.ChildWhereInput
 }
 
+export type ChildNullableScalarRelationFilter = {
+  is?: Prisma.ChildWhereInput | null
+  isNot?: Prisma.ChildWhereInput | null
+}
+
 export type ChildCreateNestedManyWithoutUserInput = {
   create?: Prisma.XOR<Prisma.ChildCreateWithoutUserInput, Prisma.ChildUncheckedCreateWithoutUserInput> | Prisma.ChildCreateWithoutUserInput[] | Prisma.ChildUncheckedCreateWithoutUserInput[]
   connectOrCreate?: Prisma.ChildCreateOrConnectWithoutUserInput | Prisma.ChildCreateOrConnectWithoutUserInput[]
@@ -578,18 +583,20 @@ export type ChildUpdateOneRequiredWithoutActivityFeedbackNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ChildUpdateToOneWithWhereWithoutActivityFeedbackInput, Prisma.ChildUpdateWithoutActivityFeedbackInput>, Prisma.ChildUncheckedUpdateWithoutActivityFeedbackInput>
 }
 
-export type ChildCreateNestedOneWithoutConversationsInput = {
-  create?: Prisma.XOR<Prisma.ChildCreateWithoutConversationsInput, Prisma.ChildUncheckedCreateWithoutConversationsInput>
-  connectOrCreate?: Prisma.ChildCreateOrConnectWithoutConversationsInput
+export type ChildCreateNestedOneWithoutConversationMessagesInput = {
+  create?: Prisma.XOR<Prisma.ChildCreateWithoutConversationMessagesInput, Prisma.ChildUncheckedCreateWithoutConversationMessagesInput>
+  connectOrCreate?: Prisma.ChildCreateOrConnectWithoutConversationMessagesInput
   connect?: Prisma.ChildWhereUniqueInput
 }
 
-export type ChildUpdateOneRequiredWithoutConversationsNestedInput = {
-  create?: Prisma.XOR<Prisma.ChildCreateWithoutConversationsInput, Prisma.ChildUncheckedCreateWithoutConversationsInput>
-  connectOrCreate?: Prisma.ChildCreateOrConnectWithoutConversationsInput
-  upsert?: Prisma.ChildUpsertWithoutConversationsInput
+export type ChildUpdateOneWithoutConversationMessagesNestedInput = {
+  create?: Prisma.XOR<Prisma.ChildCreateWithoutConversationMessagesInput, Prisma.ChildUncheckedCreateWithoutConversationMessagesInput>
+  connectOrCreate?: Prisma.ChildCreateOrConnectWithoutConversationMessagesInput
+  upsert?: Prisma.ChildUpsertWithoutConversationMessagesInput
+  disconnect?: Prisma.ChildWhereInput | boolean
+  delete?: Prisma.ChildWhereInput | boolean
   connect?: Prisma.ChildWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.ChildUpdateToOneWithWhereWithoutConversationsInput, Prisma.ChildUpdateWithoutConversationsInput>, Prisma.ChildUncheckedUpdateWithoutConversationsInput>
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ChildUpdateToOneWithWhereWithoutConversationMessagesInput, Prisma.ChildUpdateWithoutConversationMessagesInput>, Prisma.ChildUncheckedUpdateWithoutConversationMessagesInput>
 }
 
 export type ChildCreateNestedOneWithoutMemoriesInput = {
@@ -686,7 +693,7 @@ export type ChildCreateWithoutUserInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
@@ -705,7 +712,7 @@ export type ChildUncheckedCreateWithoutUserInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
@@ -764,7 +771,7 @@ export type ChildCreateWithoutActivityFeedbackInput = {
   goals?: string | null
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
@@ -783,7 +790,7 @@ export type ChildUncheckedCreateWithoutActivityFeedbackInput = {
   challenges?: string | null
   goals?: string | null
   createdAt: Date | string
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
@@ -818,7 +825,7 @@ export type ChildUpdateWithoutActivityFeedbackInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
@@ -837,7 +844,7 @@ export type ChildUncheckedUpdateWithoutActivityFeedbackInput = {
   challenges?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
@@ -846,7 +853,7 @@ export type ChildUncheckedUpdateWithoutActivityFeedbackInput = {
   milestones?: Prisma.MilestoneRecordUncheckedUpdateManyWithoutChildNestedInput
 }
 
-export type ChildCreateWithoutConversationsInput = {
+export type ChildCreateWithoutConversationMessagesInput = {
   id: string
   name: string
   age?: number | null
@@ -865,7 +872,7 @@ export type ChildCreateWithoutConversationsInput = {
   milestones?: Prisma.MilestoneRecordCreateNestedManyWithoutChildInput
 }
 
-export type ChildUncheckedCreateWithoutConversationsInput = {
+export type ChildUncheckedCreateWithoutConversationMessagesInput = {
   id: string
   userId: string
   name: string
@@ -884,23 +891,23 @@ export type ChildUncheckedCreateWithoutConversationsInput = {
   milestones?: Prisma.MilestoneRecordUncheckedCreateNestedManyWithoutChildInput
 }
 
-export type ChildCreateOrConnectWithoutConversationsInput = {
+export type ChildCreateOrConnectWithoutConversationMessagesInput = {
   where: Prisma.ChildWhereUniqueInput
-  create: Prisma.XOR<Prisma.ChildCreateWithoutConversationsInput, Prisma.ChildUncheckedCreateWithoutConversationsInput>
+  create: Prisma.XOR<Prisma.ChildCreateWithoutConversationMessagesInput, Prisma.ChildUncheckedCreateWithoutConversationMessagesInput>
 }
 
-export type ChildUpsertWithoutConversationsInput = {
-  update: Prisma.XOR<Prisma.ChildUpdateWithoutConversationsInput, Prisma.ChildUncheckedUpdateWithoutConversationsInput>
-  create: Prisma.XOR<Prisma.ChildCreateWithoutConversationsInput, Prisma.ChildUncheckedCreateWithoutConversationsInput>
+export type ChildUpsertWithoutConversationMessagesInput = {
+  update: Prisma.XOR<Prisma.ChildUpdateWithoutConversationMessagesInput, Prisma.ChildUncheckedUpdateWithoutConversationMessagesInput>
+  create: Prisma.XOR<Prisma.ChildCreateWithoutConversationMessagesInput, Prisma.ChildUncheckedCreateWithoutConversationMessagesInput>
   where?: Prisma.ChildWhereInput
 }
 
-export type ChildUpdateToOneWithWhereWithoutConversationsInput = {
+export type ChildUpdateToOneWithWhereWithoutConversationMessagesInput = {
   where?: Prisma.ChildWhereInput
-  data: Prisma.XOR<Prisma.ChildUpdateWithoutConversationsInput, Prisma.ChildUncheckedUpdateWithoutConversationsInput>
+  data: Prisma.XOR<Prisma.ChildUpdateWithoutConversationMessagesInput, Prisma.ChildUncheckedUpdateWithoutConversationMessagesInput>
 }
 
-export type ChildUpdateWithoutConversationsInput = {
+export type ChildUpdateWithoutConversationMessagesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   age?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -919,7 +926,7 @@ export type ChildUpdateWithoutConversationsInput = {
   milestones?: Prisma.MilestoneRecordUpdateManyWithoutChildNestedInput
 }
 
-export type ChildUncheckedUpdateWithoutConversationsInput = {
+export type ChildUncheckedUpdateWithoutConversationMessagesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -949,7 +956,7 @@ export type ChildCreateWithoutMemoriesInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
   plans?: Prisma.PlanCreateNestedManyWithoutChildInput
@@ -968,7 +975,7 @@ export type ChildUncheckedCreateWithoutMemoriesInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
   plans?: Prisma.PlanUncheckedCreateNestedManyWithoutChildInput
@@ -1003,7 +1010,7 @@ export type ChildUpdateWithoutMemoriesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
   plans?: Prisma.PlanUpdateManyWithoutChildNestedInput
@@ -1022,7 +1029,7 @@ export type ChildUncheckedUpdateWithoutMemoriesInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
   plans?: Prisma.PlanUncheckedUpdateManyWithoutChildNestedInput
@@ -1041,7 +1048,7 @@ export type ChildCreateWithoutBehaviorsInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
   plans?: Prisma.PlanCreateNestedManyWithoutChildInput
@@ -1060,7 +1067,7 @@ export type ChildUncheckedCreateWithoutBehaviorsInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
   plans?: Prisma.PlanUncheckedCreateNestedManyWithoutChildInput
@@ -1095,7 +1102,7 @@ export type ChildUpdateWithoutBehaviorsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
   plans?: Prisma.PlanUpdateManyWithoutChildNestedInput
@@ -1114,7 +1121,7 @@ export type ChildUncheckedUpdateWithoutBehaviorsInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
   plans?: Prisma.PlanUncheckedUpdateManyWithoutChildNestedInput
@@ -1133,7 +1140,7 @@ export type ChildCreateWithoutCheckInsInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   plans?: Prisma.PlanCreateNestedManyWithoutChildInput
@@ -1152,7 +1159,7 @@ export type ChildUncheckedCreateWithoutCheckInsInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   plans?: Prisma.PlanUncheckedCreateNestedManyWithoutChildInput
@@ -1187,7 +1194,7 @@ export type ChildUpdateWithoutCheckInsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   plans?: Prisma.PlanUpdateManyWithoutChildNestedInput
@@ -1206,7 +1213,7 @@ export type ChildUncheckedUpdateWithoutCheckInsInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   plans?: Prisma.PlanUncheckedUpdateManyWithoutChildNestedInput
@@ -1225,7 +1232,7 @@ export type ChildCreateWithoutPlansInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
@@ -1244,7 +1251,7 @@ export type ChildUncheckedCreateWithoutPlansInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
@@ -1279,7 +1286,7 @@ export type ChildUpdateWithoutPlansInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
@@ -1298,7 +1305,7 @@ export type ChildUncheckedUpdateWithoutPlansInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
@@ -1317,7 +1324,7 @@ export type ChildCreateWithoutNudgesInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
@@ -1336,7 +1343,7 @@ export type ChildUncheckedCreateWithoutNudgesInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
@@ -1371,7 +1378,7 @@ export type ChildUpdateWithoutNudgesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
@@ -1390,7 +1397,7 @@ export type ChildUncheckedUpdateWithoutNudgesInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
@@ -1409,7 +1416,7 @@ export type ChildCreateWithoutMilestonesInput = {
   createdAt: Date | string
   user: Prisma.UserCreateNestedOneWithoutChildrenInput
   activityFeedback?: Prisma.ActivityFeedbackCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInCreateNestedManyWithoutChildInput
@@ -1428,7 +1435,7 @@ export type ChildUncheckedCreateWithoutMilestonesInput = {
   goals?: string | null
   createdAt: Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedCreateNestedManyWithoutChildInput
-  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutChildInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedCreateNestedManyWithoutChildInput
   memories?: Prisma.ChildMemoryUncheckedCreateNestedManyWithoutChildInput
   behaviors?: Prisma.ChildBehaviorUncheckedCreateNestedManyWithoutChildInput
   checkIns?: Prisma.WeeklyCheckInUncheckedCreateNestedManyWithoutChildInput
@@ -1463,7 +1470,7 @@ export type ChildUpdateWithoutMilestonesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutChildrenNestedInput
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
@@ -1482,7 +1489,7 @@ export type ChildUncheckedUpdateWithoutMilestonesInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
@@ -1511,7 +1518,7 @@ export type ChildUpdateWithoutUserInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUpdateManyWithoutChildNestedInput
@@ -1530,7 +1537,7 @@ export type ChildUncheckedUpdateWithoutUserInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   activityFeedback?: Prisma.ActivityFeedbackUncheckedUpdateManyWithoutChildNestedInput
-  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutChildNestedInput
+  conversationMessages?: Prisma.ConversationMessageUncheckedUpdateManyWithoutChildNestedInput
   memories?: Prisma.ChildMemoryUncheckedUpdateManyWithoutChildNestedInput
   behaviors?: Prisma.ChildBehaviorUncheckedUpdateManyWithoutChildNestedInput
   checkIns?: Prisma.WeeklyCheckInUncheckedUpdateManyWithoutChildNestedInput
@@ -1557,7 +1564,7 @@ export type ChildUncheckedUpdateManyWithoutUserInput = {
 
 export type ChildCountOutputType = {
   activityFeedback: number
-  conversations: number
+  conversationMessages: number
   memories: number
   behaviors: number
   checkIns: number
@@ -1568,7 +1575,7 @@ export type ChildCountOutputType = {
 
 export type ChildCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   activityFeedback?: boolean | ChildCountOutputTypeCountActivityFeedbackArgs
-  conversations?: boolean | ChildCountOutputTypeCountConversationsArgs
+  conversationMessages?: boolean | ChildCountOutputTypeCountConversationMessagesArgs
   memories?: boolean | ChildCountOutputTypeCountMemoriesArgs
   behaviors?: boolean | ChildCountOutputTypeCountBehaviorsArgs
   checkIns?: boolean | ChildCountOutputTypeCountCheckInsArgs
@@ -1597,8 +1604,8 @@ export type ChildCountOutputTypeCountActivityFeedbackArgs<ExtArgs extends runtim
 /**
  * ChildCountOutputType without action
  */
-export type ChildCountOutputTypeCountConversationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.ConversationWhereInput
+export type ChildCountOutputTypeCountConversationMessagesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ConversationMessageWhereInput
 }
 
 /**
@@ -1656,7 +1663,7 @@ export type ChildSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   activityFeedback?: boolean | Prisma.Child$activityFeedbackArgs<ExtArgs>
-  conversations?: boolean | Prisma.Child$conversationsArgs<ExtArgs>
+  conversationMessages?: boolean | Prisma.Child$conversationMessagesArgs<ExtArgs>
   memories?: boolean | Prisma.Child$memoriesArgs<ExtArgs>
   behaviors?: boolean | Prisma.Child$behaviorsArgs<ExtArgs>
   checkIns?: boolean | Prisma.Child$checkInsArgs<ExtArgs>
@@ -1708,7 +1715,7 @@ export type ChildOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = ru
 export type ChildInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   activityFeedback?: boolean | Prisma.Child$activityFeedbackArgs<ExtArgs>
-  conversations?: boolean | Prisma.Child$conversationsArgs<ExtArgs>
+  conversationMessages?: boolean | Prisma.Child$conversationMessagesArgs<ExtArgs>
   memories?: boolean | Prisma.Child$memoriesArgs<ExtArgs>
   behaviors?: boolean | Prisma.Child$behaviorsArgs<ExtArgs>
   checkIns?: boolean | Prisma.Child$checkInsArgs<ExtArgs>
@@ -1729,7 +1736,7 @@ export type $ChildPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   objects: {
     user: Prisma.$UserPayload<ExtArgs>
     activityFeedback: Prisma.$ActivityFeedbackPayload<ExtArgs>[]
-    conversations: Prisma.$ConversationPayload<ExtArgs>[]
+    conversationMessages: Prisma.$ConversationMessagePayload<ExtArgs>[]
     memories: Prisma.$ChildMemoryPayload<ExtArgs>[]
     behaviors: Prisma.$ChildBehaviorPayload<ExtArgs>[]
     checkIns: Prisma.$WeeklyCheckInPayload<ExtArgs>[]
@@ -2143,7 +2150,7 @@ export interface Prisma__ChildClient<T, Null = never, ExtArgs extends runtime.Ty
   readonly [Symbol.toStringTag]: "PrismaPromise"
   user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   activityFeedback<T extends Prisma.Child$activityFeedbackArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Child$activityFeedbackArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ActivityFeedbackPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  conversations<T extends Prisma.Child$conversationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Child$conversationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConversationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  conversationMessages<T extends Prisma.Child$conversationMessagesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Child$conversationMessagesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConversationMessagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   memories<T extends Prisma.Child$memoriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Child$memoriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ChildMemoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   behaviors<T extends Prisma.Child$behaviorsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Child$behaviorsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ChildBehaviorPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   checkIns<T extends Prisma.Child$checkInsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Child$checkInsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WeeklyCheckInPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2611,27 +2618,27 @@ export type Child$activityFeedbackArgs<ExtArgs extends runtime.Types.Extensions.
 }
 
 /**
- * Child.conversations
+ * Child.conversationMessages
  */
-export type Child$conversationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type Child$conversationMessagesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
-   * Select specific fields to fetch from the Conversation
+   * Select specific fields to fetch from the ConversationMessage
    */
-  select?: Prisma.ConversationSelect<ExtArgs> | null
+  select?: Prisma.ConversationMessageSelect<ExtArgs> | null
   /**
-   * Omit specific fields from the Conversation
+   * Omit specific fields from the ConversationMessage
    */
-  omit?: Prisma.ConversationOmit<ExtArgs> | null
+  omit?: Prisma.ConversationMessageOmit<ExtArgs> | null
   /**
    * Choose, which related nodes to fetch as well
    */
-  include?: Prisma.ConversationInclude<ExtArgs> | null
-  where?: Prisma.ConversationWhereInput
-  orderBy?: Prisma.ConversationOrderByWithRelationInput | Prisma.ConversationOrderByWithRelationInput[]
-  cursor?: Prisma.ConversationWhereUniqueInput
+  include?: Prisma.ConversationMessageInclude<ExtArgs> | null
+  where?: Prisma.ConversationMessageWhereInput
+  orderBy?: Prisma.ConversationMessageOrderByWithRelationInput | Prisma.ConversationMessageOrderByWithRelationInput[]
+  cursor?: Prisma.ConversationMessageWhereUniqueInput
   take?: number
   skip?: number
-  distinct?: Prisma.ConversationScalarFieldEnum | Prisma.ConversationScalarFieldEnum[]
+  distinct?: Prisma.ConversationMessageScalarFieldEnum | Prisma.ConversationMessageScalarFieldEnum[]
 }
 
 /**

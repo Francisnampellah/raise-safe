@@ -165,14 +165,6 @@ describe('the coach toolbox', () => {
     expect((await make(db).run({ name: 'contact_support', args: { message: 'help' } })).response.error).toBeTruthy();
   });
 
-  it('only switches the child on a channel that can show it', async () => {
-    const { db } = fakeDb();
-    const app = await make(db).run({ name: 'switch_child', args: { child: 'Zuri' } });
-    expect(app.attachments).toEqual([{ type: 'switch_child', childId: 'c2', name: 'Zuri' }]);
-    const other = await make(db, { channel: 'sms' }).run({ name: 'switch_child', args: { child: 'Zuri' } });
-    expect(other.attachments).toBeUndefined();
-    expect(other.response.status).toBe('not_needed');
-  });
 
   it('rejects an unknown rhythm and falls back to the core tools for plans', async () => {
     const { db } = fakeDb();

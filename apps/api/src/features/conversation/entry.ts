@@ -15,8 +15,6 @@ export const HOURLY_MESSAGE_LIMIT = 40;
 export type MessageInput = {
   /** The parent's account id. */
   userId: string;
-  /** The child the conversation is about. */
-  childId: string;
   text: string;
   /** For example "app". Some tools behave differently per channel. */
   channel: string;
@@ -49,25 +47,25 @@ export type MessageOutput =
 
 export async function handleParentMessage(deps: TurnDeps, input: MessageInput): Promise<MessageOutput> {
   const { db } = deps;
-  const { userId, childId, text: message } = input;
+  const { userId, text: message } = input;
   // Each message is answered in its own language; short ones ("ok", "asante") keep the language already in use.
   const language: Language = detectLanguage(message, asLanguage(input.languageHint));
-  const child = await db.child.findFirst({ where: { id: childId, userId }, select: { id: true, name: true } });
-  if (!child) return { kind: 'not_found' };
+  // One chat for the whole family. The coach works out which child each message is about.
+  if ((await db.child.count({ where: { userId } })) === 0) return { kind: 'not_found' };
 
   const now = input.now ?? new Date();
   const recentSent = await db.conversationMessage.count({ where: { role: 'parent', createdAt: { gt: new Date(now.getTime() - 3_600_000) }, conversation: { userId } } });
   if (recentSent >= HOURLY_MESSAGE_LIMIT) return { kind: 'rate_limited' };
 
   const conversation = await db.conversation.upsert({
-    where: { userId_childId: { userId, childId } },
-    create: { id: crypto.randomUUID(), userId, childId, createdAt: now, updatedAt: now },
+    where: { userId },
+    create: { id: crypto.randomUUID(), userId, createdAt: now, updatedAt: now },
     update: { updatedAt: now },
     select: { id: true, summary: true, summarizedMessages: true },
   });
   // A chat left idle is archived first and its summary awaited, so this reply already remembers it.
   const folded: Promise<unknown>[] = [];
-  await archiveIfIdle(db, conversation, child.name, deps.router.for('summarizer'), (task) => folded.push(task));
+  await archiveIfIdle(db, conversation, deps.router.for('summarizer'), (task: Promise<unknown>) => folded.push(task));
   if (folded.length) {
     await Promise.all(folded);
     Object.assign(conversation, await db.conversation.findUniqueOrThrow({ where: { id: conversation.id }, select: { summary: true, summarizedMessages: true } }));
@@ -88,7 +86,7 @@ export async function handleParentMessage(deps: TurnDeps, input: MessageInput): 
 
   const result = blocked
     ? ({ kind: 'unavailable' } as const)
-    : await runTurn(deps, { userId, childId, childName: child.name, message, language, channel: input.channel, date: input.date, sentAt: now, conversation });
+    : await runTurn(deps, { userId, message, language, channel: input.channel, date: input.date, sentAt: now, conversation });
 
   if (result.kind === 'unavailable') {
     // The coach could not be reached. Keep the message so it is answered when the model is back.
@@ -100,20 +98,10 @@ export async function handleParentMessage(deps: TurnDeps, input: MessageInput): 
   }
 
   const items = result.reply.attachments;
-  // If the parent just deleted the child this chat is about, the chat went with it and there is nothing to store.
-  if (result.childDeleted) {
-    const at = new Date();
-    const ephemeral = (role: 'parent' | 'coach', content: string, extra: Partial<StoredMessage> = {}) => ({ id: crypto.randomUUID(), role, content, source: null, why: null, attachments: [], pending: false, createdAt: at, ...extra }) as StoredMessage;
-    return {
-      kind: 'ok', language, notes: result.notes, pending: false, resolvedPending, items, text: result.reply.content,
-      messages: [ephemeral('parent', message), ephemeral('coach', result.reply.content, { source: result.reply.source, why: result.reply.why, attachments: items })],
-    };
-  }
-
   const parentMessage = await db.conversationMessage.create({
-    data: { id: crypto.randomUUID(), conversationId: conversation.id, role: 'parent', content: message, createdAt: now, ...(result.notes === 'failed' ? { screenPending: 1 } : {}) },
+    data: { id: crypto.randomUUID(), conversationId: conversation.id, childId: result.subjectChildId, role: 'parent', content: message, createdAt: now, ...(result.notes === 'failed' ? { screenPending: 1 } : {}) },
     select: messageSelect,
   });
-  const coachMessage = await storeCoachReply(db, conversation.id, result.reply);
+  const coachMessage = await storeCoachReply(db, conversation.id, result.reply, result.subjectChildId);
   return { kind: 'ok', messages: [present(parentMessage), present(coachMessage)], text: result.reply.content, items, language, notes: result.notes, pending: false, resolvedPending };
 }

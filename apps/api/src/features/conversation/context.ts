@@ -5,6 +5,7 @@ import { candidatesFor } from '../guidance/library';
 import { findKnowledge } from '../coach/knowledge';
 import { listBehaviors, trackedLabelsByChild, trendOf } from '../behavior/service';
 import { listMilestoneRecords, milestonesFor } from '../development/milestoneStore';
+import { canSave, mayUseFacts, type Subject } from '../coach/subject';
 import type { CoachingContext } from './responder';
 
 /**
@@ -49,40 +50,54 @@ export type CoachBundle = {
 
 /** Returns null when the child does not belong to this parent. */
 export async function buildCoachContext(
-  d1: D1Database, db: DatabaseClient, userId: string, childId: string,
+  d1: D1Database, db: DatabaseClient, userId: string, subjectOrChild: Subject | string,
   options: { language: Language; query?: string; conversation: { id: string; summary: string | null } | null; /** Only turns written before this moment count as history (used when answering a delayed message). */ before?: Date },
 ): Promise<CoachBundle | null> {
   const select = { id: true, name: true, age: true, gender: true, interests: true, challenges: true, goals: true } as const;
   const family = await db.child.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select });
-  const child = family.find((member) => member.id === childId);
-  if (!child) return null;
+  if (!family.length) return null;
+  // A plain id (the plan writer) means that child, clearly. Chat passes the resolved subject.
+  const subject: Subject = typeof subjectOrChild === 'string'
+    ? { mode: 'named', children: family.filter((member) => member.id === subjectOrChild), candidates: [] }
+    : subjectOrChild;
+  if (typeof subjectOrChild === 'string' && !subject.children.length) return null;
+  // Only a child that is clearly the subject has their details loaded. Otherwise the anchor is just the first child and
+  // none of their facts are read, so a guess or a question can never leak one child's details into another's chat.
+  const factsOn = mayUseFacts(subject) && subject.children.length > 0;
+  const anchor = factsOn ? subject.children[0]! : family[0]!;
+  const childId = anchor.id;
+  const child = factsOn ? family.find((member) => member.id === childId)! : { ...anchor, interests: null, challenges: null, goals: null };
+  const when = <T,>(run: () => Promise<T>, empty: T): Promise<T> => (factsOn ? run() : Promise.resolve(empty));
 
   const conversationId = options.conversation?.id;
+  const alsoNamed = subject.mode === 'named' ? subject.children.slice(1).map((member) => member.id) : [];
   const [recent, recentFeedback, memories, latestCheckIn, plan, tracked, behaviors, knowledge, candidates, milestoneRows, siblingRows] = await Promise.all([
     conversationId
       ? db.conversationMessage.findMany({ where: { conversationId, archivedAt: null, ...(options.before ? { createdAt: { lt: options.before } } : {}) }, orderBy: { createdAt: 'desc' }, take: RECENT_MESSAGES, select: { role: true, content: true } })
       : Promise.resolve([]),
-    db.activityFeedback.findMany({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true, note: true } }),
-    db.childMemory.findMany({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, take: MEMORIES_CONSIDERED, select: { category: true, note: true } }),
-    db.weeklyCheckIn.findFirst({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, select: { wins: true, challenge: true, nextStep: true } }),
-    latestPlan(db, userId, childId, 14 * 86_400_000),
+    when(() => db.activityFeedback.findMany({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, take: 3, select: { status: true, note: true } }), []),
+    when(() => db.childMemory.findMany({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, take: MEMORIES_CONSIDERED, select: { category: true, note: true } }), []),
+    when(() => db.weeklyCheckIn.findFirst({ where: { userId, childId }, orderBy: { createdAt: 'desc' }, select: { wins: true, challenge: true, nextStep: true } }), null),
+    when(() => latestPlan(db, userId, childId, 14 * 86_400_000), null),
     trackedLabelsByChild(d1, userId),
-    listBehaviors(d1, userId, childId),
-    findKnowledge(db, { age: child.age, message: options.query ?? '', challenges: child.challenges }).catch(() => []),
-    candidatesFor(db, { userId, childId, age: child.age, goals: child.goals, challenges: child.challenges, language: options.language ?? 'en' }).catch(() => []),
-    listMilestoneRecords(db, userId, childId).catch(() => []),
-    family.length > 1 ? db.childMemory.findMany({ where: { userId, childId: { not: childId } }, orderBy: { createdAt: 'desc' }, take: 30, select: { childId: true, note: true } }) : Promise.resolve([]),
+    when(() => listBehaviors(d1, userId, childId), []),
+    when(() => findKnowledge(db, { age: child.age, message: options.query ?? '', challenges: child.challenges }).catch(() => []), []),
+    when(() => candidatesFor(db, { userId, childId, age: child.age, goals: child.goals, challenges: child.challenges, language: options.language ?? 'en' }).catch(() => []), []),
+    when(() => listMilestoneRecords(db, userId, childId).catch(() => []), []),
+    // Notes for any other child the parent just named, so each can be talked about. Nothing for children not named.
+    alsoNamed.length ? db.childMemory.findMany({ where: { userId, childId: { in: alsoNamed } }, orderBy: { createdAt: 'desc' }, take: 30, select: { childId: true, note: true } }) : Promise.resolve([]),
   ]);
 
   // A message the coach started (a follow-up, check-in or topic) that the parent may still be answering. It stays open
   // across several replies until it is finished (check-in saved, plan rated) or has gone stale.
-  const nudgeMessage = conversationId ? await db.conversationMessage.findFirst({ where: { conversationId, role: 'coach', archivedAt: null, source: { startsWith: 'nudge:' } }, orderBy: { createdAt: 'desc' }, select: { source: true, createdAt: true } }) : null;
+  const nudgeMessage = conversationId ? await db.conversationMessage.findFirst({ where: { conversationId, role: 'coach', archivedAt: null, source: { startsWith: 'nudge:' } }, orderBy: { createdAt: 'desc' }, select: { source: true, createdAt: true, childId: true } }) : null;
   let openNudgeKind: string | null = null;
-  if (nudgeMessage?.source) {
+  const nudgeChild = nudgeMessage?.childId ?? null;
+  if (nudgeMessage?.source && factsOn && (!nudgeChild || nudgeChild === childId)) {
     const kind = nudgeMessage.source.slice(6);
     const since = { createdAt: { gt: nudgeMessage.createdAt } };
-    const finished = kind === 'checkin' ? (await db.weeklyCheckIn.count({ where: { userId, childId, ...since } })) > 0
-      : kind === 'followup' ? (await db.activityFeedback.count({ where: { userId, childId, ...since } })) > 0 : false;
+    const finished = kind === 'checkin' ? (await db.weeklyCheckIn.count({ where: { userId, childId: nudgeChild ?? childId, ...since } })) > 0
+      : kind === 'followup' ? (await db.activityFeedback.count({ where: { userId, childId: nudgeChild ?? childId, ...since } })) > 0 : false;
     const staleAfter = kind === 'topic' ? 2 * 3_600_000 : 24 * 3_600_000;
     if (!finished && Date.now() - nudgeMessage.createdAt.getTime() < staleAfter) openNudgeKind = kind;
   }
@@ -101,11 +116,13 @@ export async function buildCoachContext(
     lastPlan: plan ? { id: plan.id, activity: plan.plan.activity, daysAgo: Math.floor((Date.now() - Date.parse(plan.createdAt)) / 86_400_000), rated: plan.rated } : null,
     language: options.language,
     parentMessage: options.query,
+    subjectMode: subject.mode,
+    canSaveFacts: canSave(subject),
     ...(openNudgeKind === 'followup' || openNudgeKind === 'checkin' || openNudgeKind === 'topic' ? { openNudge: { kind: openNudgeKind } } : {}),
     milestones: milestonesFor(child.age, milestoneRows, options.language ?? 'en'),
     knowledge: knowledge.map((item) => ({ source: item.source, note: item.note })),
     activityCandidates: candidates.map((item) => ({ key: item.key, aim: item.aim, title: item.title, description: item.description, minutes: item.durationMinutes, materials: item.materials })),
-    siblings: family.filter((member) => member.id !== childId).map((member) => ({ ...member, notes: siblingNotes.get(member.id) ?? [] })),
+    siblings: family.filter((member) => member.id !== childId).map((member) => ({ id: member.id, name: member.name, age: member.age, gender: member.gender, interests: null, challenges: null, goals: null, notes: siblingNotes.get(member.id) ?? [] })),
     // A resolved pattern fades from view after two weeks, unless the parent brings it up again.
     behaviors: behaviors
       .filter((behavior) => behavior.status !== 'resolved' || Date.now() - Date.parse(behavior.updatedAt) < 14 * 86_400_000)

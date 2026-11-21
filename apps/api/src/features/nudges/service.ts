@@ -67,7 +67,9 @@ async function nudgeOne(deps: NudgeDeps, user: { id: string; language: string; n
 async function deliver(deps: NudgeDeps, user: { id: string; language: string }, kind: NudgeKind, followUp: { id: string; childId: string; planId: string | null } | null, now: Date): Promise<boolean> {
   const { db, d1, router } = deps;
   const language: Language = asLanguage(user.language);
-  const childId = followUp?.childId ?? (await db.conversation.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' }, select: { childId: true } }))?.childId
+  // A follow-up is about its plan's child. Otherwise the child talked about most recently, or the first child.
+  const lastAbout = await db.conversationMessage.findFirst({ where: { childId: { not: null }, conversation: { userId: user.id } }, orderBy: { createdAt: 'desc' }, select: { childId: true } });
+  const childId = followUp?.childId ?? lastAbout?.childId
     ?? (await db.child.findFirst({ where: { userId: user.id }, orderBy: { createdAt: 'asc' }, select: { id: true } }))?.id;
   if (!childId) return false;
 
@@ -78,18 +80,17 @@ async function deliver(deps: NudgeDeps, user: { id: string; language: string }, 
 
   try {
     const conversation = await db.conversation.upsert({
-      where: { userId_childId: { userId: user.id, childId } }, create: { id: crypto.randomUUID(), userId: user.id, childId, createdAt: now, updatedAt: now },
+      where: { userId: user.id }, create: { id: crypto.randomUUID(), userId: user.id, createdAt: now, updatedAt: now },
       update: {}, select: { id: true, summary: true, summarizedMessages: true },
     });
-    const child = await db.child.findFirst({ where: { id: childId, userId: user.id }, select: { name: true } });
     // A chat left idle is archived first, so the message opens a fresh one.
-    await archiveIfIdle(db, conversation, child?.name ?? '', router.for('summarizer'), (task) => void task.catch(() => undefined));
+    await archiveIfIdle(db, conversation, router.for('summarizer'), (task) => void task.catch(() => undefined));
     const bundle = await buildCoachContext(d1, db, user.id, childId, { language, conversation });
     if (!bundle) throw new Error('child missing');
     const plan = followUp?.planId ? await db.plan.findFirst({ where: { id: followUp.planId }, select: { activity: true, aim: true } }) : null;
     const { text } = await composeNudge(router.for('coach'), { kind, language, context: bundle.context, ...(plan ? { plan: { activity: plan.activity, ...(plan.aim ? { aim: plan.aim } : {}) } } : {}) });
     const message = await db.conversationMessage.create({
-      data: { id: crypto.randomUUID(), conversationId: conversation.id, role: 'coach', content: text, source: `nudge:${kind}`, createdAt: now },
+      data: { id: crypto.randomUUID(), conversationId: conversation.id, childId, role: 'coach', content: text, source: `nudge:${kind}`, createdAt: now },
       select: { id: true },
     });
     await db.nudge.update({ where: { id: nudgeId }, data: { messageId: message.id } });

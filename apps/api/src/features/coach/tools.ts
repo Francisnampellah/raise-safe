@@ -16,7 +16,8 @@ type Member = { id: string; name: string; age: number | null; gender: string | n
 
 export type ToolSetup = {
   deps: WriteDeps;
-  currentChildId: string;
+  /** The child this message is clearly about, or null when it is general, a guess or unclear. */
+  currentChildId: string | null;
   /** All of the parent's children. The tools update this list as children are added, renamed or removed. */
   family: Member[];
   context: CoachingContext;
@@ -58,7 +59,6 @@ export const ACTION_TOOL_DECLARATIONS: ToolDeclaration[] = [
   { name: 'save_check_in', description: 'Save a weekly reflection the parent has just shared. Use at least one of wins, challenge, next_step.', parameters: object({ child: childArg, wins: str('What went well.'), challenge: str('What was hard.'), next_step: str('What to try next.') }) },
   { name: 'set_weekly_reminder', description: 'Turn the weekly check-in reminder email on or off, or change its day and hour.', parameters: object({ enabled: bool('On or off.'), weekday: int('0 is Sunday, 6 is Saturday.'), hour: int('Hour of the day, 0 to 23, in the parent time zone.'), timezone: str('IANA time zone such as Africa/Dar_es_Salaam. Leave out to keep the current one.') }, ['enabled']) },
   { name: 'set_language', description: "Change the language the app uses for the parent.", parameters: object({ language: oneOf(['en', 'sw'], 'en for English, sw for Swahili.') }, ['language']) },
-  { name: 'switch_child', description: 'Show another child in the app when the parent asks to look at or switch to them.', parameters: object({ child: str('First name.') }, ['child']) },
   { name: 'set_nudge_rhythm', description: 'Change how often you may start a conversation with the parent: normal, light (less often) or off.', parameters: object({ rhythm: oneOf(NUDGE_RHYTHMS, 'normal, light or off.') }, ['rhythm']) },
   { name: 'contact_support', description: 'Send a message to the Raise Safe team when the parent asks for a person to help, or reports a problem with the app.', parameters: object({ message: str('What the parent needs, in their own words, at least 10 characters.') }, ['message']) },
 ];
@@ -69,9 +69,13 @@ export function buildToolbox(setup: ToolSetup): CoachToolbox {
   const { deps, language } = setup;
 
   const who = (spoken: unknown): { member: Member } | { error: string } => {
+    // A child's details are only touched when the parent has made clear who it is about.
+    if (setup.context.canSaveFacts === false) return { error: 'You do not yet know which child the parent means. Ask them first, in one short friendly question, and do nothing else about a child until they answer.' };
     const name = field(spoken, 80);
-    const member = name ? findChildByName(setup.family, name) : setup.family.find((item) => item.id === setup.currentChildId);
+    const member = name ? findChildByName(setup.family, name)
+      : setup.family.find((item) => item.id === setup.currentChildId) ?? (setup.family.length === 1 ? setup.family[0] : undefined);
     if (member) return { member };
+    if (!name && setup.family.length > 1) return { error: 'Ask the parent which child they mean before doing this.' };
     return { error: name ? `No single child is called "${name}". The children are: ${setup.family.map((item) => firstName(item.name)).join(', ') || 'none'}.` : 'No child profile.' };
   };
   const chip = (kind: Extract<ChatAttachment, { type: 'saved' }>['kind'], label: string): ChatAttachment => ({ type: 'saved', kind, text: label });
@@ -202,11 +206,6 @@ export function buildToolbox(setup: ToolSetup): CoachToolbox {
         if (next !== 'en' && next !== 'sw') return { response: { error: 'language must be en or sw' } };
         await setLanguage(deps, next);
         return { response: { status: 'saved' }, attachments: [chip('setting', next === 'sw' ? 'Kiswahili' : 'English')] };
-      }
-      case 'switch_child': {
-        const target = who(args.child); if ('error' in target) return { response: target };
-        if (setup.channel !== 'app') return { response: { status: 'not_needed', hint: `This channel has no child switcher. Just talk about ${firstName(target.member.name)}.` } };
-        return { response: { status: 'switched', name: firstName(target.member.name) }, attachments: [{ type: 'switch_child', childId: target.member.id, name: target.member.name }] };
       }
       case 'set_nudge_rhythm': {
         const rhythm = field(args.rhythm, 10);
