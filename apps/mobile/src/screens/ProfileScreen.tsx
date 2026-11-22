@@ -1,12 +1,11 @@
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { HumanArt, LockArt } from '../components/art';
 import { FieldLabel, KeyboardView, OptionPill, PillButton, UrgentLink } from '../components/ui';
 import { c, F, shadow } from '../theme';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 import { ChildDetail, FamilySection } from './KidsScreen';
 
-const card = [{ borderRadius: 28, backgroundColor: c.white }, shadow.card];
-const h2 = { fontFamily: F.fre6, fontSize: 20, color: c.navy } as const;
+const card = [{ borderRadius: 16, backgroundColor: c.white }, shadow.card];
+const h2 = { fontFamily: F.fig7, fontSize: 17, color: c.navy } as const;
 
 function Row({ label, danger, last, onPress }: { label: string; danger?: boolean; last?: boolean; onPress: () => void }) {
   return (
@@ -21,9 +20,8 @@ function Profile({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
-      <View style={{ gap: 2, paddingTop: 14, paddingHorizontal: 24, paddingBottom: 16 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 32, color: c.navy }}>{tr('profile.title')}</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 15, color: c.gray }}>{s.parentEmail}</Text>
+      <View style={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 4 }}>
+        <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.gray }}>{s.parentEmail}</Text>
       </View>
       <View style={{ gap: 16, paddingHorizontal: 16 }}>
         <FamilySection s={s} />
@@ -44,8 +42,7 @@ function Profile({ s }: { s: RaiseSafe }) {
             </>
           ) : null}
         </View>
-        <Pressable accessibilityRole="button" onPress={s.openSupport} style={{ minHeight: 150, gap: 6, padding: 22, borderRadius: 32, backgroundColor: c.butter, overflow: 'hidden' }}>
-          <HumanArt />
+        <Pressable accessibilityRole="button" onPress={s.openSupport} style={[{ gap: 6, padding: 18, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
           <Text style={{ fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{tr('you.talkHuman')}</Text>
           <Text style={{ maxWidth: 190, fontFamily: F.fig4, fontSize: 14, lineHeight: 19.6, color: c.body }}>{tr('you.talkHumanSub')}</Text>
           <View style={{ flex: 1, minHeight: 12 }} />
@@ -56,7 +53,6 @@ function Profile({ s }: { s: RaiseSafe }) {
 
         <View style={[...card, { gap: 10, padding: 20 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <LockArt />
             <Text accessibilityRole="header" style={h2}>{tr('you.privacy')}</Text>
           </View>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.navy }}><Text style={{ fontFamily: F.fig7 }}>{tr('you.keepTitle')}</Text> {tr('you.keep')}</Text>
@@ -65,7 +61,7 @@ function Profile({ s }: { s: RaiseSafe }) {
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.navy }}><Text style={{ fontFamily: F.fig7 }}>{tr('you.controlTitle')}</Text> {tr('you.control')}</Text>
         </View>
 
-        <View style={[{ paddingVertical: 4, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+        <View style={[{ paddingVertical: 4, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
           <Row label={tr('you.signOut')} onPress={() => void s.signOut()} />
           <Row label={tr('you.deleteAccount')} danger last onPress={() => s.setSheet('delete-account')} />
         </View>
@@ -80,7 +76,7 @@ function Support({ s }: { s: RaiseSafe }) {
   return (
     <KeyboardView>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 }}>
-        <View style={{ gap: 12, padding: 20, borderRadius: 28, backgroundColor: c.butter }}>
+        <View style={{ gap: 12, padding: 20, borderRadius: 16, backgroundColor: c.butter }}>
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 24, color: c.navy }}>{tr('you.talkHuman')}</Text>
           <FieldLabel>{tr('you.help')}</FieldLabel>
           <TextInput
@@ -92,7 +88,7 @@ function Support({ s }: { s: RaiseSafe }) {
             placeholderTextColor="#8A8478"
             textAlignVertical="top"
             value={s.supportMessage}
-            style={{ minHeight: 116, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14, fontFamily: F.fig4, fontSize: 16, color: c.navy, backgroundColor: c.white, borderWidth: s.supportError ? 2 : 0, borderColor: c.red }}
+            style={{ minHeight: 116, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 14, fontFamily: F.fig4, fontSize: 16, color: c.navy, backgroundColor: c.white, borderWidth: s.supportError ? 2 : 0, borderColor: c.red }}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text accessibilityRole="alert" style={{ flex: 1, fontFamily: F.fig6, fontSize: 14, color: c.red }}>{s.supportError}</Text>

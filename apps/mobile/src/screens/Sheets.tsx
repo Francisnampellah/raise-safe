@@ -1,5 +1,5 @@
-import { Linking, Text, View } from 'react-native';
-import { DeleteArt, HeartArt } from '../components/art';
+import { Linking, Pressable, Text, View } from 'react-native';
+import { Avatar, IconBadge } from '../components/art';
 import { PillButton, Sheet } from '../components/ui';
 import { EMERGENCY_NUMBER, emergencyTelUrl } from '../lib/emergency';
 import { c, F } from '../theme';
@@ -17,7 +17,7 @@ export function Sheets({ s }: { s: RaiseSafe }) {
     <>
       <Sheet visible={s.sheet === 'urgent'} onClose={close} label={tr('urgent.label')} alert>
         <View style={{ gap: 16, paddingHorizontal: 24 }}>
-          <HeartArt />
+          <IconBadge kind="help" />
           <Text accessibilityRole="header" style={{ ...title, fontSize: 28 }}>{tr('urgent.title')}</Text>
           <Text style={{ fontFamily: F.fig7, fontSize: 18, lineHeight: 25.2, color: c.red }}>{tr('urgent.callNow')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.body }}>{tr('urgent.body')}</Text>
@@ -27,9 +27,26 @@ export function Sheets({ s }: { s: RaiseSafe }) {
         </View>
       </Sheet>
 
+      <Sheet visible={s.sheet === 'switch-child'} onClose={close} label={tr('switch.title')}>
+        <View style={{ gap: 12, paddingHorizontal: 24 }}>
+          <Text accessibilityRole="header" style={title}>{tr('switch.title')}</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.body }}>{tr('switch.sub')}</Text>
+          {s.children.map((item) => {
+            const on = item.id === child?.id;
+            return (
+              <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => s.selectChild(item)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, borderRadius: 14, backgroundColor: on ? c.navy : c.white }}>
+                <Avatar size={40} name={item.name} />
+                <Text style={{ flex: 1, fontFamily: F.fig7, fontSize: 17, color: on ? c.white : c.navy }}>{item.name}</Text>
+                {on ? <Text style={{ fontFamily: F.fig7, fontSize: 18, color: c.yellow }}>✓</Text> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Sheet>
+
       <Sheet visible={s.sheet === 'delete-child' || isAccount} onClose={s.deleting ? () => undefined : close} label={tr(isAccount ? 'delete.labelAccount' : 'delete.labelProfile')} alert>
         <View style={{ gap: 16, paddingHorizontal: 24 }}>
-          <DeleteArt />
+          <IconBadge kind="delete" />
           <Text accessibilityRole="header" style={title}>{isAccount ? tr('delete.accountTitle') : tr('delete.childTitle', { name: child?.name ?? 'this' })}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.body }}>
             {isAccount ? tr('delete.accountBody') : tr('delete.childBody')}

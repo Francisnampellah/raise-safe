@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { CheckIcon, MoonHeroArt, PlanEmptyArt, PlanLoadingArt, ProgressEmptyArt, SproutArt, SunCorner } from '../components/art';
+import { CheckIcon } from '../components/art';
 import { WeeklyChart, type WeekBucket } from '../components/WeeklyChart';
-import { ErrorBanner, FieldLabel, KeyboardView, LoadingDots, OptionPill, PillButton, SegTabs, SkeletonCard, UrgentLink } from '../components/ui';
+import { ErrorBanner, FieldLabel, KeyboardView, LoadingDots, OptionPill, PillButton, ScreenHeader, SectionTitle, SegTabs, SkeletonCard, UrgentLink } from '../components/ui';
 import { c, F, shadow, type as t } from '../theme';
 import { formatShortDate, WEEKDAY_LONG, WEEKDAY_SHORT, type Language, type TranslationKey } from '../i18n';
 import { todayKey, type SavedPlan } from '../features/plans/history';
@@ -77,7 +77,7 @@ function Area({ label, size, rows, value, onChange, placeholder }: { label: stri
         placeholderTextColor="#8A8478"
         textAlignVertical="top"
         value={value}
-        style={{ minHeight: 28 + rows * 22, borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14, fontFamily: F.fig4, fontSize: 16, color: c.navy, backgroundColor: c.white }}
+        style={{ minHeight: 28 + rows * 22, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 14, fontFamily: F.fig4, fontSize: 16, color: c.navy, backgroundColor: c.white }}
       />
     </View>
   );
@@ -95,29 +95,41 @@ const planDayLabel = (dateKey: string, tr: Tr, language: Language) => {
   return formatShortDate(then, language);
 };
 
-function PlanContent({ plan, tr, onRefresh }: { plan: DailyGuidance; tr: Tr; onRefresh?: () => void }) {
+/** One numbered step of the plan. The number and the plain title say what the parent is meant to do. */
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <View style={[{ flexDirection: 'row', gap: 14, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
+      <View accessibilityElementsHidden style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.blue }}>
+        <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.white }}>{n}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: F.fig7, fontSize: 13, letterSpacing: 0.6, textTransform: 'uppercase', color: c.blueDark }}>{title}</Text>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+function PlanContent({ plan, tr, title, sub, onRefresh }: { plan: DailyGuidance; tr: Tr; title: string; sub?: string; onRefresh?: () => void }) {
   return (
     <>
-      <View style={{ minHeight: 190, gap: 8, padding: 22, borderRadius: 32, backgroundColor: c.blue, overflow: 'hidden' }}>
-        <SunCorner />
-        <Text style={[t.eyebrow, { color: c.yellowSoft }]}>{tr('plan.focus')}</Text>
-        <Text style={{ maxWidth: 230, fontFamily: F.fre6, fontSize: 24, lineHeight: 28.8, color: c.white }}>{plan.dailyFocus}</Text>
+      <View style={{ gap: 8, padding: 22, borderRadius: 20, backgroundColor: c.blue, overflow: 'hidden' }}>
+        <Text accessibilityRole="header" style={{ maxWidth: 240, fontFamily: F.fre6, fontSize: 22, lineHeight: 26, color: c.white }}>{title}</Text>
+        {sub ? <Text style={{ maxWidth: 260, fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.skyPale }}>{sub}</Text> : null}
+        <Text style={[t.eyebrow, { color: c.yellowSoft, paddingTop: 6 }]}>{tr('plan.focus')}</Text>
+        <Text style={{ fontFamily: F.fre6, fontSize: 20, lineHeight: 25, color: c.white }}>{plan.dailyFocus}</Text>
         {plan.aimLine ? <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.yellowSoft }}>{plan.aimLine}</Text> : null}
-        <View style={{ flex: 1, minHeight: 12 }} />
-        {onRefresh ? <PillButton label={tr('plan.refresh')} kind="glass" height={44} fontSize={14} align="flex-start" onPress={onRefresh} /> : null}
+        {onRefresh ? <PillButton label={tr('plan.refresh')} kind="glass" height={44} fontSize={14} align="flex-start" style={{ marginTop: 6 }} onPress={onRefresh} /> : null}
       </View>
-      <View style={{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.butter }}>
-        <Text style={[t.eyebrow, { color: c.brown }]}>{tr('plan.tryTogether')}</Text>
+      <Step n={1} title={tr('plan.step1')}>
         <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{plan.activity}</Text>
-      </View>
-      <View style={{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.sky }}>
-        <Text style={[t.eyebrow, { color: c.blueDark }]}>{tr('plan.tryAsking')}</Text>
-        <Text style={{ fontFamily: F.fre5, fontSize: 20, lineHeight: 26, color: c.navy }}>“{plan.conversationStarter}”</Text>
-      </View>
-      <View style={[{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
-        <Text style={[t.eyebrow, { color: c.gray }]}>{tr('plan.afterwards')}</Text>
+      </Step>
+      <Step n={2} title={tr('plan.step2')}>
+        <Text style={{ fontFamily: F.fre5, fontSize: 19, lineHeight: 25, color: c.navy }}>“{plan.conversationStarter}”</Text>
+      </Step>
+      <Step n={3} title={tr('plan.step3')}>
         <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{plan.reflection}</Text>
-      </View>
+      </Step>
       <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 13, lineHeight: 19, color: c.gray }}>{plan.safetyNote || tr('plan.disclaimer')}</Text>
     </>
   );
@@ -126,7 +138,7 @@ function PlanContent({ plan, tr, onRefresh }: { plan: DailyGuidance; tr: Tr; onR
 function FeedbackSection({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
   return (
-    <View style={[{ gap: 14, padding: 20, borderRadius: 28, backgroundColor: c.white }, shadow.card]}>
+    <View style={[{ gap: 14, padding: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
       <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('plan.how')}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(['completed', 'skipped', 'helpful', 'not_a_fit'] as const).map((status) => (
@@ -145,10 +157,10 @@ function FeedbackSection({ s }: { s: RaiseSafe }) {
         placeholderTextColor="#8A8478"
         textAlignVertical="top"
         value={s.feedbackNote}
-        style={{ minHeight: 70, borderRadius: 18, borderWidth: 1.5, borderColor: c.outline, paddingHorizontal: 16, paddingVertical: 12, fontFamily: F.fig4, fontSize: 15, color: c.navy }}
+        style={{ minHeight: 70, borderRadius: 12, borderWidth: 1.5, borderColor: c.outline, paddingHorizontal: 16, paddingVertical: 12, fontFamily: F.fig4, fontSize: 15, color: c.navy }}
       />
       {s.feedbackSaved ? (
-        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: c.navy }}>
+        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, backgroundColor: c.navy }}>
           <CheckIcon />
           <Text style={{ fontFamily: F.fig6, fontSize: 15, color: c.white }}>{tr('plan.saved')}</Text>
         </View>
@@ -161,7 +173,7 @@ function FeedbackSection({ s }: { s: RaiseSafe }) {
 function RecentUpdates({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
   return (
-    <View style={[{ paddingVertical: 6, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+    <View style={[{ paddingVertical: 6, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
       <Text style={[t.eyebrow, { color: c.gray, paddingTop: 12, paddingBottom: 4 }]}>{tr('plan.recent')}</Text>
       {s.feedbackLoading ? <View style={{ paddingVertical: 12 }}><LoadingDots label={tr('plan.loadingUpdates')} /></View> : null}
       {!s.feedbackLoading && s.feedback.length === 0 ? <Text style={{ paddingVertical: 12, fontFamily: F.fig4, fontSize: 14, color: c.gray }}>{tr('plan.noUpdates')}</Text> : null}
@@ -175,55 +187,61 @@ function RecentUpdates({ s }: { s: RaiseSafe }) {
   );
 }
 
-function PlansList({ s }: { s: RaiseSafe }) {
+/** The Plan tab. Today's plan is the first thing on it; earlier plans sit underneath. */
+function PlanHome({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
   const child = s.activeChild;
   if (!child) return null;
+  const earlier = s.planHistory.filter((entry) => entry.dateKey !== todayKey());
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 8, paddingHorizontal: 16, paddingBottom: 16 }}>
-      <View style={{ gap: 2, paddingHorizontal: 8 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 30, lineHeight: 33, color: c.navy }}>{tr('plan.list')}</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 15, color: c.gray }}>{tr('plan.listSub', { name: child.name })}</Text>
-      </View>
-      {s.guidanceLoading ? (
-        <>
-          <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 14, paddingTop: 24, paddingHorizontal: 32, paddingBottom: 12 }}>
-            <PlanLoadingArt />
-            <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 26, lineHeight: 30, color: c.navy, textAlign: 'center' }}>{tr('plan.making', { name: child.name })}</Text>
-            <Text style={{ ...t.body, textAlign: 'center' }}>{tr('plan.reading')}</Text>
-          </View>
-          <View style={{ gap: 12 }}>
-            <SkeletonCard accent={c.butter} short={70} />
-            <SkeletonCard accent={c.sky} short={55} />
-          </View>
-        </>
-      ) : (
-        <>
-          {s.guidanceError ? <ErrorBanner title={tr('plan.fail')} message={s.guidanceError} onRetry={s.makePlan} /> : null}
-          {!s.guidance ? (
-            <View style={{ alignItems: 'center', gap: 16, paddingTop: 20, paddingHorizontal: 32 }}>
-              <PlanEmptyArt />
-              <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 26, lineHeight: 30, color: c.navy, textAlign: 'center' }}>{tr('plan.none')}</Text>
-              <Text style={{ ...t.body, textAlign: 'center' }}>{tr('plan.noneSub', { name: child.name })}</Text>
-              <PillButton label={tr('plan.create')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={s.makePlan} />
+    <KeyboardView>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 16 }}>
+        {s.guidanceLoading ? (
+          <>
+            <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 14, paddingTop: 24, paddingHorizontal: 32, paddingBottom: 12 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 26, lineHeight: 30, color: c.navy, textAlign: 'center' }}>{tr('plan.making', { name: child.name })}</Text>
+              <Text style={{ ...t.body, textAlign: 'center' }}>{tr('plan.reading')}</Text>
             </View>
-          ) : null}
-          {s.planHistoryLoading && s.planHistory.length === 0 ? <View style={{ paddingVertical: 16 }}><LoadingDots label={tr('common.loading')} /></View> : null}
-          {!s.planHistoryLoading && s.planHistory.length === 0 ? (
-            <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 14, lineHeight: 21, color: c.gray, textAlign: 'center' }}>{tr('plan.noHistory')}</Text>
-          ) : null}
-          {s.planHistory.map((entry) => (
-            <Pressable key={entry.dateKey} accessibilityRole="button" accessibilityLabel={tr('plan.open')} onPress={() => s.openPlanDetail(entry.dateKey)} style={[{ gap: 6, padding: 18, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
-              <Text style={[t.eyebrow, { color: c.blueDark }]}>{planDayLabel(entry.dateKey, tr, s.language)}</Text>
-              <Text numberOfLines={2} style={{ fontFamily: F.fre6, fontSize: 17, lineHeight: 22, color: c.navy }}>{entry.plan.dailyFocus}</Text>
-              <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.blue }}>{tr('plan.open')} ›</Text>
-            </Pressable>
-          ))}
-          <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 13, lineHeight: 19, color: c.gray, textAlign: 'center' }}>{tr('plan.feedbackShapes')}</Text>
-          <UrgentLink onPress={() => s.setSheet('urgent')} />
-        </>
-      )}
-    </ScrollView>
+            <View style={{ gap: 12 }}>
+              <SkeletonCard accent={c.butter} short={70} />
+              <SkeletonCard accent={c.sky} short={55} />
+            </View>
+          </>
+        ) : (
+          <>
+            {s.guidanceError ? <ErrorBanner title={tr('plan.fail')} message={s.guidanceError} onRetry={s.makePlan} /> : null}
+            {s.guidance ? (
+              <>
+                <PlanContent plan={s.guidance} tr={tr} title={tr('plan.header', { name: child.name })} sub={tr('plan.headerSub')} onRefresh={s.makePlan} />
+                <FeedbackSection s={s} />
+                <RecentUpdates s={s} />
+              </>
+            ) : (
+              <View style={{ alignItems: 'center', gap: 16, paddingTop: 20, paddingHorizontal: 32 }}>
+                <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 26, lineHeight: 30, color: c.navy, textAlign: 'center' }}>{tr('plan.none')}</Text>
+                <Text style={{ ...t.body, textAlign: 'center' }}>{tr('plan.noneSub', { name: child.name })}</Text>
+                <PillButton label={tr('plan.create')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={s.makePlan} />
+              </View>
+            )}
+            {s.planHistoryLoading && s.planHistory.length === 0 ? <View style={{ paddingVertical: 16 }}><LoadingDots label={tr('common.loading')} /></View> : null}
+            {earlier.length > 0 ? (
+              <>
+                <SectionTitle title={tr('plan.earlier')} sub={tr('plan.earlierSub')} />
+                {earlier.map((entry) => (
+                  <Pressable key={entry.dateKey} accessibilityRole="button" accessibilityLabel={tr('plan.open')} onPress={() => s.openPlanDetail(entry.dateKey)} style={[{ gap: 6, padding: 18, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
+                    <Text style={[t.eyebrow, { color: c.blueDark }]}>{planDayLabel(entry.dateKey, tr, s.language)}</Text>
+                    <Text numberOfLines={2} style={{ fontFamily: F.fre6, fontSize: 17, lineHeight: 22, color: c.navy }}>{entry.plan.dailyFocus}</Text>
+                    <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.blue }}>{tr('plan.open')} ›</Text>
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+            <Text style={{ paddingHorizontal: 8, fontFamily: F.fig4, fontSize: 13, lineHeight: 19, color: c.gray, textAlign: 'center' }}>{tr('plan.feedbackShapes')}</Text>
+            <UrgentLink onPress={() => s.setSheet('urgent')} />
+          </>
+        )}
+      </ScrollView>
+    </KeyboardView>
   );
 }
 
@@ -233,8 +251,7 @@ function PlanDetail({ s, entry }: { s: RaiseSafe; entry: SavedPlan }) {
   return (
     <KeyboardView>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 8, paddingHorizontal: 16, paddingBottom: 16 }}>
-        <Text accessibilityRole="header" style={{ paddingHorizontal: 8, fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy }}>{planDayLabel(entry.dateKey, tr, s.language)}</Text>
-        <PlanContent plan={entry.plan} tr={tr} onRefresh={isToday && s.guidance ? s.makePlan : undefined} />
+        <PlanContent plan={entry.plan} tr={tr} title={planDayLabel(entry.dateKey, tr, s.language)} onRefresh={isToday && s.guidance ? s.makePlan : undefined} />
         {isToday && s.guidance ? (
           <>
             <FeedbackSection s={s} />
@@ -257,10 +274,10 @@ function CheckIn({ s }: { s: RaiseSafe }) {
     <KeyboardView>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 16 }}>
         {step === 1 ? (
-          <View style={{ minHeight: 150, gap: 6, padding: 22, borderRadius: 32, backgroundColor: c.navy, overflow: 'hidden' }}>
-            <MoonHeroArt />
+          <View style={{ minHeight: 170, gap: 6, padding: 22, borderRadius: 20, backgroundColor: c.navy, overflow: 'hidden' }}>
             <Text style={[t.eyebrow, { color: c.yellowSoft }]}>{tr('reflect.week')}</Text>
             <Text accessibilityRole="header" style={{ maxWidth: 220, fontFamily: F.fre6, fontSize: 28, lineHeight: 31.4, color: c.white }}>{tr('reflect.hero')}</Text>
+            <Text style={{ maxWidth: 250, fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.skyPale }}>{tr('checkin.sub', { name: s.activeChild?.name ?? '' })}</Text>
           </View>
         ) : null}
 
@@ -294,7 +311,7 @@ function CheckIn({ s }: { s: RaiseSafe }) {
           ) : null}
         </View>
 
-        <View style={{ gap: 14, padding: 20, borderRadius: 28, backgroundColor: c.sky }}>
+        <View style={{ gap: 14, padding: 20, borderRadius: 16, backgroundColor: c.sky }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.blueDark }}>{tr('reflect.step', { step })}</Text>
             <StepDots step={step} />
@@ -309,7 +326,7 @@ function CheckIn({ s }: { s: RaiseSafe }) {
           {step === 3 ? (
             <>
               <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 24, color: c.navy }}>{tr('reflect.ready')}</Text>
-              <View style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 20, backgroundColor: c.white }}>
+              <View style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 14, backgroundColor: c.white }}>
                 {([[tr('reflect.wentWellShort'), s.wins], [tr('reflect.hardShort'), s.challenge], [tr('reflect.nextShort'), s.nextStep]] as const).map(([label, value]) => (
                   <Text key={label} style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 21.75, color: c.navy }}>
                     <Text style={{ fontFamily: F.fig7 }}>{label} · </Text>
@@ -337,7 +354,7 @@ function CheckIn({ s }: { s: RaiseSafe }) {
             <Text style={{ paddingTop: 6, paddingHorizontal: 8, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.earlier')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {s.checkIns.map((item, index) => (
-                <View key={item.id} style={[{ width: '48.4%', gap: 8, padding: 16, borderRadius: 24, backgroundColor: index % 2 === 0 ? c.butter : c.white }, index % 2 === 1 && shadow.card]}>
+                <View key={item.id} style={[{ width: '48.4%', gap: 8, padding: 16, borderRadius: 16, backgroundColor: index % 2 === 0 ? c.butter : c.white }, index % 2 === 1 && shadow.card]}>
                   <Text style={{ fontFamily: F.fig7, fontSize: 14, color: index % 2 === 0 ? c.brown : c.gray }}>{tr('reflect.weekOf', { date: formatShortDate(item.createdAt, s.language) })}</Text>
                   {item.wins || item.challenge ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 19.6, color: c.navy }}>{item.wins || item.challenge}</Text> : null}
                   {item.nextStep ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 19.6, color: c.body }}>{tr('reflect.nextDot', { text: item.nextStep })}</Text> : null}
@@ -370,11 +387,11 @@ export function MilestonesCard({ s }: { s: RaiseSafe }) {
   const { items, watch } = s.development.milestones;
   if (!s.activeChild || !items.length) return null;
   return (
-    <View style={[{ gap: 12, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+    <View style={[{ gap: 12, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
       <Text style={t.eyebrow}>{tr('milestone.title', { name: s.activeChild.name })}</Text>
       <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.gray }}>{tr('milestone.note')}</Text>
       {watch.length > 0 && (
-        <View style={{ padding: 14, borderRadius: 18, backgroundColor: c.butter, gap: 4 }}>
+        <View style={{ padding: 14, borderRadius: 12, backgroundColor: c.butter, gap: 4 }}>
           <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{tr('milestone.clinicTitle')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.navy }}>{tr('milestone.clinicBody', { items: watch.map((item) => item.text).join('; ') })}</Text>
         </View>
@@ -398,7 +415,7 @@ export function StageCard({ s }: { s: RaiseSafe }) {
   const stage = s.development.stage;
   if (!stage || !s.activeChild) return null;
   return (
-    <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+    <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
       <Text style={t.eyebrow}>{tr('reflect.stage', { name: s.activeChild.name, ages: stage.ages })}</Text>
       <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{stage.label}</Text>
       <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.navy }}>{stage.summary}</Text>
@@ -419,7 +436,7 @@ export function BehaviorsCard({ s }: { s: RaiseSafe }) {
   const behaviors = [...all.filter((item) => item.status !== 'resolved'), ...all.filter((item) => item.status === 'resolved')];
   const firstEarlier = behaviors.findIndex((item) => item.status === 'resolved');
   return (
-    <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+    <View style={[{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
       <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.behaviors')}</Text>
       <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray }}>{tr('reflect.behaviorsSub')}</Text>
       {behaviors.map((behavior, index) => {
@@ -457,7 +474,6 @@ function Progress({ s }: { s: RaiseSafe }) {
   if (!child) {
     return (
       <View style={{ alignItems: 'center', gap: 14, paddingTop: 44, paddingHorizontal: 32 }}>
-        <ProgressEmptyArt />
         <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('reflect.addChildFirst')}</Text>
         <PillButton label={tr('common.addChild')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
       </View>
@@ -474,11 +490,13 @@ function Progress({ s }: { s: RaiseSafe }) {
 
   if (!hasData) {
     return (
-      <ScrollView contentContainerStyle={{ alignItems: 'center', gap: 14, paddingTop: 44, paddingHorizontal: 32 }}>
-        <ProgressEmptyArt />
-        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('reflect.grow')}</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
+        <ScreenHeader title={tr('progress.title', { name: child.name })} sub={tr('progress.sub')} />
+        <View style={{ alignItems: 'center', gap: 14, paddingTop: 20, paddingHorizontal: 32 }}>
+        <Text style={{ fontFamily: F.fre6, fontSize: 24, lineHeight: 28, color: c.navy, textAlign: 'center' }}>{tr('reflect.grow')}</Text>
         <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.gray, textAlign: 'center' }}>{tr('reflect.growSub')}</Text>
         <PillButton label={tr('reflect.startCheckin')} align="stretch" style={{ alignSelf: 'stretch', marginTop: 6 }} onPress={s.openCheckin} />
+        </View>
       </ScrollView>
     );
   }
@@ -510,40 +528,23 @@ function Progress({ s }: { s: RaiseSafe }) {
     };
   });
   const anyRecent = buckets.some((bucket) => bucket.activities + bucket.checkIns + bucket.memories > 0);
-  const tiles = [
-    { n: p.activityUpdates, label: tr('reflect.tileActivities'), bg: c.butter },
-    { n: p.helpfulActivities, label: tr('reflect.tileHelpful'), bg: c.sky },
-    { n: p.weeklyCheckIns, label: tr('reflect.tileCheckins'), bg: c.white },
-    { n: p.savedMemories, label: tr('reflect.tileMemories'), bg: c.white },
-  ];
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 16 }}>
-      <View style={{ gap: 6, padding: 22, borderRadius: 32, backgroundColor: c.blue, overflow: 'hidden' }}>
-        <SproutArt />
-        <Text style={[t.eyebrow, { color: c.yellowSoft }]}>{tr('reflect.month', { name: child.name })}</Text>
-        <Text accessibilityRole="header" style={{ maxWidth: 230, fontFamily: F.fre6, fontSize: 26, lineHeight: 29.9, color: c.white }}>{tr('reflect.progressHero')}</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.skyPale }}>{tr('reflect.notScore')}</Text>
-      </View>
+    <ScrollView contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 16 }}>
+      <View style={{ marginHorizontal: -16 }}><ScreenHeader title={tr('progress.title', { name: child.name })} sub={tr('progress.sub')} /></View>
+      <BehaviorsCard s={s} />
+      <SectionTitle title={tr('progress.age')} />
+      <StageCard s={s} />
+      <MilestonesCard s={s} />
+      <SectionTitle title={tr('progress.activity')} />
       {anyRecent ? (
-        <View style={[{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+        <View style={[{ gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.last8')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.gray, paddingBottom: 6 }}>{tr('reflect.last8Sub')}</Text>
           <WeeklyChart weeks={buckets} />
         </View>
       ) : null}
-      <StageCard s={s} />
-      <MilestonesCard s={s} />
-      <BehaviorsCard s={s} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {tiles.map((tile) => (
-          <View key={tile.label} style={[{ width: '48.4%', gap: 4, padding: 16, borderRadius: 24, backgroundColor: tile.bg }, tile.bg === c.white && shadow.card]}>
-            <Text style={{ fontFamily: F.fre6, fontSize: 32, color: c.navy }}>{tile.n}</Text>
-            <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.navy }}>{tile.label}</Text>
-          </View>
-        ))}
-      </View>
-      <View style={[{ gap: 4, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }, shadow.card]}>
+      <View style={[{ gap: 4, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
         <Text style={{ paddingBottom: 6, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.weekByWeek')}</Text>
         {weeks.map((w) => (
           <View key={w.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}>
@@ -556,7 +557,7 @@ function Progress({ s }: { s: RaiseSafe }) {
         ))}
       </View>
       {p.latestCheckIn ? (
-        <View style={{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.sky }}>
+        <View style={{ gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.sky }}>
           <Text style={{ fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.latest')}</Text>
           {([[tr('reflect.win'), p.latestCheckIn.wins], [tr('reflect.challenge'), p.latestCheckIn.challenge], [tr('reflect.nextStep'), p.latestCheckIn.nextStep]] as const).filter(([, v]) => v).map(([label, value]) => (
             <Text key={label} style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 21.75, color: c.navy }}>
@@ -589,7 +590,7 @@ export function PlanScreen({ s }: { s: RaiseSafe }) {
         : view === 'plan'
           ? detail
             ? <PlanDetail s={s} entry={detail} />
-            : <PlansList s={s} />
+            : <PlanHome s={s} />
           : <CheckIn s={s} />}
     </View>
   );
@@ -600,7 +601,6 @@ function NoChild({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
   return (
     <View style={{ alignItems: 'center', gap: 14, paddingTop: 44, paddingHorizontal: 32 }}>
-      <ProgressEmptyArt />
       <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('reflect.addChildFirst')}</Text>
       <PillButton label={tr('common.addChild')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
     </View>

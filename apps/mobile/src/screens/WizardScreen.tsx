@@ -14,7 +14,7 @@ type Tr = (key: TranslationKey, params?: LanguageParams) => string;
 const ORDER: Step[] = ['name', 'age', 'gender', 'interests', 'challenges', 'goals', 'review'];
 const MAX_LONG = 500;
 
-const bubbleMe = { alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 24, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
+const bubbleMe = { alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
 
 const nextStep = (step: Step): Step => ORDER[Math.min(ORDER.indexOf(step) + 1, ORDER.length - 1)]!;
 
@@ -119,7 +119,7 @@ export function WizardScreen({ s }: { s: RaiseSafe }) {
       <KeyboardView>
         <TopBar
           left={canCancel ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={s.closeWizard} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={s.closeWizard} style={{ flexDirection: 'row', alignItems: 'center', height: 40, paddingHorizontal: 18, borderRadius: 12, backgroundColor: c.chip }}>
               <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{tr('common.cancel')}</Text>
             </Pressable>
           ) : undefined}
@@ -141,14 +141,14 @@ export function WizardScreen({ s }: { s: RaiseSafe }) {
           ) : (
             <View key={line.id} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 10, maxWidth: '90%' }}>
               <View style={{ marginTop: 4 }}><CoachAvatar mood="happy" /></View>
-              <View style={[{ flexShrink: 1, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
+              <View style={[{ flexShrink: 1, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 16, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                 <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{line.text}</Text>
               </View>
             </View>
           )))}
 
           {reviewing ? (
-            <View style={[{ marginLeft: 46, borderRadius: 24, backgroundColor: c.white, overflow: 'hidden' }, shadow.card]}>
+            <View style={[{ marginLeft: 46, borderRadius: 16, backgroundColor: c.white, overflow: 'hidden' }, shadow.card]}>
               {reviewRows.map((row, index) => (
                 <View key={row.label} style={{ gap: 2, paddingVertical: 12, paddingHorizontal: 18, borderBottomWidth: index < reviewRows.length - 1 ? 1 : 0, borderBottomColor: c.line }}>
                   <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray }}>{row.label}</Text>
@@ -181,7 +181,7 @@ export function WizardScreen({ s }: { s: RaiseSafe }) {
               </View>
             ) : null}
             {step !== 'gender' ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-              <View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6, paddingLeft: 20, paddingRight: 6, borderRadius: 28, backgroundColor: c.white }, shadow.input]}>
+              <View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6, paddingLeft: 20, paddingRight: 6, borderRadius: 16, backgroundColor: c.white }, shadow.input]}>
                 <TextInput
                   accessibilityLabel={tr('wizard.yourAnswer')}
                   autoCapitalize={step === 'name' ? 'words' : 'sentences'}
@@ -201,7 +201,7 @@ export function WizardScreen({ s }: { s: RaiseSafe }) {
                   accessibilityState={{ disabled: !canSend }}
                   disabled={!canSend}
                   onPress={submit}
-                  style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? c.yellow : c.track }}
+                  style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? c.yellow : c.track }}
                 >
                   <ArrowUp color={canSend ? c.navy : c.disabledText} />
                 </Pressable>

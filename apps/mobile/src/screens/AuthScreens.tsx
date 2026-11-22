@@ -1,6 +1,5 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MailArt, SignInHeaderArt, SplashArt } from '../components/art';
 import { BackChip, FieldLabel, Input, KeyboardView, Logo, PillButton, Screen } from '../components/ui';
 import { c, F } from '../theme';
 import { useT } from '../i18n';
@@ -18,9 +17,6 @@ export function SplashScreen() {
           </View>
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 40, lineHeight: 43, color: c.white }}>{tr('splash.tagline')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 17, lineHeight: 25.5, color: c.skyPale }}>{tr('splash.sub')}</Text>
-        </View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-          <SplashArt />
         </View>
         <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -46,21 +42,18 @@ function EmailStep({ s }: { s: RaiseSafe }) {
     <View style={{ flex: 1, backgroundColor: c.cream }}>
       <KeyboardView>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
-          <View style={{ height: 250, backgroundColor: c.blue, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden' }}>
-            <SignInHeaderArt style={{ position: 'absolute', left: 0, top: 0 }} />
-            <View style={{ position: 'absolute', left: 24, top: insets.top + 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Logo size={64} />
-              <Text style={{ fontFamily: F.fre6, fontSize: 24, color: c.yellowSoft }}>Raise Safe</Text>
-            </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: insets.top + 28, paddingHorizontal: 24 }}>
+            <Logo size={44} tone="color" />
+            <Text style={{ fontFamily: F.fig7, fontSize: 20, color: c.navy }}>Raise Safe</Text>
           </View>
-          <View style={{ gap: 18, paddingTop: 28, paddingHorizontal: 24 }}>
+          <View style={{ gap: 18, paddingTop: 36, paddingHorizontal: 24 }}>
             {s.sessionExpired ? (
-              <View accessibilityRole="alert" style={{ paddingVertical: 14, paddingHorizontal: 18, borderRadius: 20, backgroundColor: c.butter }}>
+              <View accessibilityRole="alert" style={{ paddingVertical: 14, paddingHorizontal: 18, borderRadius: 14, backgroundColor: c.butter }}>
                 <Text style={{ fontFamily: F.fig6, fontSize: 15, lineHeight: 21, color: c.navy }}>{tr('signin.expired')}</Text>
               </View>
             ) : null}
             <View style={{ gap: 6 }}>
-              <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 32, color: c.navy }}>{tr('signin.welcome')}</Text>
+              <Text accessibilityRole="header" style={{ fontFamily: F.fig7, fontSize: 28, lineHeight: 34, color: c.navy }}>{tr('signin.welcome')}</Text>
               <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.gray }}>{tr('signin.sub')}</Text>
             </View>
             <View style={{ gap: 14 }}>
@@ -90,9 +83,8 @@ function CodeStep({ s }: { s: RaiseSafe }) {
           <View style={{ alignSelf: 'flex-start' }}>
             <BackChip label={tr('signin.differentEmail')} onPress={s.useDifferentEmail} />
           </View>
-          <MailArt />
           <View style={{ gap: 6 }}>
-            <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 32, color: c.navy }}>{tr('signin.checkEmail')}</Text>
+            <Text accessibilityRole="header" style={{ fontFamily: F.fig7, fontSize: 28, lineHeight: 34, color: c.navy }}>{tr('signin.checkEmail')}</Text>
             <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.gray }}>
               {tr('signin.sentTo', { email: s.email.trim() })}
             </Text>
@@ -107,7 +99,7 @@ function CodeStep({ s }: { s: RaiseSafe }) {
               onChangeText={(v) => s.setCode(v.replace(/\D/g, ''))}
               value={s.code}
               invalid={!!s.authError}
-              style={{ minHeight: 64, borderRadius: 20, fontFamily: F.fig7, fontSize: 30, letterSpacing: 13.5, textAlign: 'center', paddingHorizontal: 20 }}
+              style={{ minHeight: 64, borderRadius: 14, fontFamily: F.fig7, fontSize: 30, letterSpacing: 13.5, textAlign: 'center', paddingHorizontal: 20 }}
             />
             {s.authError ? <Text accessibilityRole="alert" style={{ fontFamily: F.fig6, fontSize: 15, color: c.red }}>{s.authError}</Text> : null}
             <PillButton label={s.authBusy ? tr('signin.connecting') : tr('signin.verify')} kind={s.authBusy ? 'busy' : 'primary'} disabled={s.authBusy || s.code.length < 6} onPress={s.verifyCode} style={{ marginTop: 6 }} />
