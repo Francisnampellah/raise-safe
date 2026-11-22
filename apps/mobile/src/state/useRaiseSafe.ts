@@ -20,7 +20,7 @@ const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone ||
 /** A message the parent just sent that the server has not stored yet stays on screen when a reload arrives. */
 const withUnsent = (loaded: ConversationMessage[], current: ConversationMessage[]) => [...loaded, ...current.filter((m) => m.id.startsWith('pending-'))];
 
-export type Sheet = null | 'urgent' | 'delete-child' | 'delete-account';
+export type Sheet = null | 'urgent' | 'delete-child' | 'delete-account' | 'switch-child';
 export type WizardMode = null | 'create' | 'edit';
 
 export function useRaiseSafe() {
@@ -62,6 +62,7 @@ export function useRaiseSafe() {
   const [coachOpen, setCoachOpen] = useState(false);
   const [planView, setPlanView] = useState<'plan' | 'checkin'>('plan');
   const [youView, setYouView] = useState<'profile' | 'support'>('profile');
+  const [articleId, setArticleId] = useState<string | null>(null);
   const [kidsDetailOpen, setKidsDetailOpen] = useState(false);
   const [planDetailKey, setPlanDetailKey] = useState<string | null>(null);
   const [planHistory, setPlanHistory] = useState<SavedPlan[]>([]);
@@ -436,7 +437,7 @@ export function useRaiseSafe() {
       void savePlanToHistory(child.id, made, created.id).then(() => { if (activeChildRef.current?.id === child.id) loadHistory(child.id); }).catch(() => undefined);
       if (activeChildRef.current?.id === child.id) {
         setGuidance(made); setGuidancePlanId(created.id);
-        setPlanDetailKey(todayKey()); // open the plan itself instead of leaving the parent on the list
+        setPlanDetailKey(null); // the Plan tab shows today's plan itself
       }
     }
     catch (error) { setGuidanceError(errorText(error, 'error.guidance')); }
@@ -445,7 +446,7 @@ export function useRaiseSafe() {
   const makePlan = async () => { if (activeChild) await generatePlan(activeChild); };
 
   /** Opens today's plan straight from Today, skipping the list. Falls back to the list if it isn't saved yet. */
-  const openTodayPlan = () => { setTab('plan'); setPlanView('plan'); setPlanDetailKey(todayKey()); };
+  const openTodayPlan = () => { setTab('plan'); setPlanView('plan'); setPlanDetailKey(null); };
 
   const sendFeedback = async (status: ActivityFeedbackStatus) => {
     if (!token || !activeChild) return;
@@ -698,7 +699,11 @@ export function useRaiseSafe() {
     setTab(next);
     if (next === 'plan') setPlanView('plan');
     if (next === 'profile') { setYouView('profile'); setKidsDetailOpen(false); }
+    if (next === 'study') setArticleId(null);
   };
+
+  /** Opens one article straight from Today. */
+  const openArticle = (id: string) => { setTab('study'); setArticleId(id); };
 
   /** Weekly check-in lives under Plan; this opens it from anywhere (Today tile, Growth empty state). */
   const openCheckin = () => { setTab('plan'); setPlanView('checkin'); };
@@ -713,6 +718,7 @@ export function useRaiseSafe() {
     if (sheet) { setSheet(null); return true; }
     if (tab === 'profile' && youView === 'support') { setYouView('profile'); return true; }
     if (tab === 'profile' && kidsDetailOpen) { setKidsDetailOpen(false); return true; }
+    if (tab === 'study' && articleId) { setArticleId(null); return true; }
     if (tab === 'plan' && planView === 'plan' && planDetailKey) { setPlanDetailKey(null); return true; }
     if (tab === 'plan' && planView !== 'plan') { setPlanView('plan'); return true; }
     if (tab !== 'today') { setTab('today'); return true; }
@@ -726,7 +732,7 @@ export function useRaiseSafe() {
     restoring, email, setEmail, code, setCode, awaitingCode, authBusy, authError, sessionExpired, resendIn, token, parentEmail,
     sendCode, verifyCode, useDifferentEmail, signOut,
     children, activeChild, selectChild,
-    tab, goTab, goBack, openCheckin, coachOpen, openCoach, closeCoach, planView, setPlanView, youView, setYouView, kidsDetailOpen, openKidsDetail, closeKidsDetail, planHistory, planHistoryLoading, planDetailKey, openPlanDetail, openTodayPlan, closePlanDetail, sheet, setSheet, toast, dismissToast,
+    tab, goTab, goBack, openCheckin, articleId, setArticleId, openArticle, coachOpen, openCoach, closeCoach, planView, setPlanView, youView, setYouView, kidsDetailOpen, openKidsDetail, closeKidsDetail, planHistory, planHistoryLoading, planDetailKey, openPlanDetail, openTodayPlan, closePlanDetail, sheet, setSheet, toast, dismissToast,
     wizardMode, wizardStep, setWizardStep, childName, setChildName, childAge, setChildAge, childGender, setChildGender, childInterests, setChildInterests, childChallenges, setChildChallenges, childGoals, setChildGoals,
     wizardError, wizardBusy, openWizard, closeWizard, saveChild,
     guidance, guidanceError, guidanceLoading, makePlan, feedback, feedbackLoading, feedbackError, feedbackNote, setFeedbackNote, feedbackStatus, feedbackSending, feedbackSaved, sendFeedback,

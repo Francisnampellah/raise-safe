@@ -2,8 +2,8 @@ import { useRef } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { ArrowUp, ChatEmptyArt, CoachAvatar } from '../components/art';
-import { ErrorBanner, KeyboardView, PillButton, Screen, TopBar } from '../components/ui';
+import { ArrowUp, CoachAvatar, ChevronLeft } from '../components/art';
+import { ErrorBanner, HelpPill, KeyboardView, PillButton, Screen, TopBar } from '../components/ui';
 import { Sheets } from './Sheets';
 import { emergencyTelUrl } from '../lib/emergency';
 import { c, F, shadow } from '../theme';
@@ -19,7 +19,7 @@ const STARTERS: { label: TranslationKey; message: TranslationKey }[] = [
   { label: 'coach.starter.feelings', message: 'coach.starter.feelings.msg' },
 ];
 
-const bubbleIn ={ alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 24, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
+const bubbleIn ={ alignSelf: 'flex-end', maxWidth: '80%', paddingVertical: 14, paddingHorizontal: 18, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 6, backgroundColor: c.blue } as const;
 
 function PlanCard({ plan, s }: { plan: Extract<ChatAttachment, { type: 'plan' }>['plan']; s: RaiseSafe }) {
   const tr = s.tr;
@@ -30,7 +30,7 @@ function PlanCard({ plan, s }: { plan: Extract<ChatAttachment, { type: 'plan' }>
     { label: tr('coach.afterwards'), value: plan.reflection },
   ].filter((row) => row.value);
   return (
-    <View style={{ gap: 10, padding: 16, borderRadius: 20, backgroundColor: c.butterSoft }}>
+    <View style={{ gap: 10, padding: 16, borderRadius: 14, backgroundColor: c.butterSoft }}>
       <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 18, color: c.navy }}>{tr('plan.tab')}</Text>
       {plan.aimLine ? <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.brown }}>{plan.aimLine}</Text> : null}
       {rows.map((row) => (
@@ -70,7 +70,7 @@ function ProgressCard({ progress, tr }: { progress: Extract<ChatAttachment, { ty
     { label: tr('coach.stats.memories'), value: progress.savedMemories },
   ];
   return (
-    <View style={{ gap: 10, padding: 16, borderRadius: 20, backgroundColor: c.sky }}>
+    <View style={{ gap: 10, padding: 16, borderRadius: 14, backgroundColor: c.sky }}>
       <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 18, color: c.navy }}>{tr('coach.progress')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {stats.map((stat) => (
@@ -90,7 +90,7 @@ function Composer({ s }: { s: RaiseSafe }) {
   const canSend = s.draft.trim().length > 0 && !s.conversationSending;
   return (
     <View style={{ gap: 6, paddingHorizontal: 16, paddingBottom: 12 }}>
-      <View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6, paddingLeft: 20, paddingRight: 6, borderRadius: 28, backgroundColor: c.white }, shadow.input]}>
+      <View style={[{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 6, paddingLeft: 20, paddingRight: 6, borderRadius: 16, backgroundColor: c.white }, shadow.input]}>
         <TextInput
           accessibilityLabel={tr('coach.messageLabel')}
           editable={!s.conversationSending}
@@ -108,7 +108,7 @@ function Composer({ s }: { s: RaiseSafe }) {
           accessibilityState={{ disabled: !canSend }}
           disabled={!canSend}
           onPress={() => void s.sendMessage()}
-          style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? c.yellow : c.track }}
+          style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: canSend ? c.yellow : c.track }}
         >
           <ArrowUp color={canSend ? c.navy : c.disabledText} />
         </Pressable>
@@ -132,7 +132,6 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
   if (!child) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 36 }}>
-        <ChatEmptyArt />
         <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('coach.noChild')}</Text>
         <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.gray, textAlign: 'center' }}>{tr('coach.noChildSub')}</Text>
         <PillButton label={tr('common.addChild')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
@@ -148,27 +147,28 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
   return (
     <KeyboardView>
       <TopBar
+        title={s.historyOpen ? tr('coach.pastChats') : tr('common.coach')}
         left={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel={s.historyOpen ? tr('common.back') : tr('common.close')} onPress={s.historyOpen ? s.closeHistory : s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: c.white }}>
-              <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{s.historyOpen ? tr('common.back') : tr('common.close')}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={s.historyOpen ? tr('common.back') : tr('common.close')} onPress={s.historyOpen ? s.closeHistory : s.closeCoach} style={{ flexDirection: 'row', alignItems: 'center', width: 40, height: 40, justifyContent: 'center', borderRadius: 12, backgroundColor: c.chip }}>
+              <ChevronLeft />
             </Pressable>
-            {!s.historyOpen && s.messages.length > 0 ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={tr('coach.newChat')} disabled={s.conversationSending} onPress={() => void s.newChat()} style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white, opacity: s.conversationSending ? 0.5 : 1 }}>
-                <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>{tr('coach.newChat')}</Text>
-              </Pressable>
-            ) : null}
           </View>
         }
-        right={
-          <Pressable accessibilityRole="button" accessibilityLabel={tr('coach.urgent')} onPress={() => s.setSheet('urgent')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.white }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
-            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>{tr('coach.urgent')}</Text>
-          </Pressable>
-        }
+        right={<HelpPill onPress={() => s.setSheet('urgent')} />}
       />
+      {!s.historyOpen && s.messages.length > 0 && !viewing ? (
+        <View style={{ flexDirection: 'row', gap: 20, paddingHorizontal: 20, backgroundColor: c.white, borderBottomWidth: 1, borderBottomColor: c.line }}>
+          <Pressable accessibilityRole="button" disabled={s.conversationSending} onPress={() => void s.newChat()} style={{ minHeight: 44, justifyContent: 'center', opacity: s.conversationSending ? 0.5 : 1 }}>
+            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>{tr('coach.newChat')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => void s.openHistory()} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.blue }}>{tr('coach.pastChats')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {s.safetyMode ? (
-        <View accessibilityRole="alert" style={{ gap: 12, marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 28, backgroundColor: c.dangerBg }}>
+        <View accessibilityRole="alert" style={{ gap: 12, marginTop: 12, marginHorizontal: 16, padding: 20, borderRadius: 16, backgroundColor: c.dangerBg }}>
           <Text style={{ fontFamily: F.fre6, fontSize: 20, lineHeight: 26, color: c.redDark }}>{tr('coach.safetyTitle')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.redText }}>{tr('coach.safetySub')}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -184,7 +184,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
           {s.pastChats === null ? <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.gray }}>{tr('common.loading')}…</Text> : null}
           {s.pastChats?.length === 0 ? <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.gray }}>{tr('coach.noPast')}</Text> : null}
           {s.pastChats?.map((chat) => (
-            <Pressable key={chat.id} accessibilityRole="button" accessibilityLabel={tr('coach.openChatFrom', { date: formatChatDate(chat.startedAt, s.language) })} onPress={() => void s.viewPastChat(chat)} style={[{ gap: 4, padding: 16, borderRadius: 20, backgroundColor: c.white }, shadow.card]}>
+            <Pressable key={chat.id} accessibilityRole="button" accessibilityLabel={tr('coach.openChatFrom', { date: formatChatDate(chat.startedAt, s.language) })} onPress={() => void s.viewPastChat(chat)} style={[{ gap: 4, padding: 16, borderRadius: 14, backgroundColor: c.white }, shadow.card]}>
               <Text style={{ fontFamily: F.fig7, fontSize: 13, color: c.gray }}>{formatChatDate(chat.startedAt, s.language)} · {tr('coach.messages', { count: chat.messages })}</Text>
               <Text numberOfLines={2} style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.navy }}>{chat.preview || tr('coach.conversation')}</Text>
             </Pressable>
@@ -192,7 +192,6 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
         </ScrollView>
       ) : empty ? (
         <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 16, paddingHorizontal: 36 }}>
-          <ChatEmptyArt />
           <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 28, lineHeight: 32, color: c.navy, textAlign: 'center' }}>{tr('coach.emptyTitle')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22.5, color: c.gray, textAlign: 'center' }}>{s.children.length > 1 ? tr('coach.emptySubFamily') : tr('coach.emptySub', { name: child.name })}</Text>
           <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 10, paddingTop: 4 }}>
@@ -204,7 +203,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
                   accessibilityRole="button"
                   disabled={s.conversationSending}
                   onPress={() => void s.sendMessage(tr(starter.message, { name: s.children.length > 1 ? tr('coach.starter.anyChild') : child.name }))}
-                  style={{ height: 44, paddingHorizontal: 18, borderRadius: 999, justifyContent: 'center', backgroundColor: index % 2 === 0 ? c.sky : c.butter, opacity: s.conversationSending ? 0.5 : 1 }}
+                  style={{ height: 44, paddingHorizontal: 18, borderRadius: 12, justifyContent: 'center', backgroundColor: c.white, borderWidth: 1, borderColor: c.line, opacity: s.conversationSending ? 0.5 : 1 }}
                 >
                   <Text style={{ fontFamily: F.fig6, fontSize: 14, color: c.navy }}>{tr(starter.label)}</Text>
                 </Pressable>
@@ -240,7 +239,7 @@ export function CoachScreen({ s }: { s: RaiseSafe }) {
             ) : (
               <View key={m.id} style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 10, maxWidth: '90%', marginTop: gapAbove }}>
                 <View style={{ width: 32, marginTop: 4 }}>{joinedAbove ? null : <CoachAvatar mood={m.source === 'Safety escalation protocol' ? 'serious' : 'happy'} />}</View>
-                <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: joinedAbove ? 6 : 24, borderTopRightRadius: 24, borderBottomRightRadius: 24, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
+                <View style={[{ flexShrink: 1, gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderTopLeftRadius: joinedAbove ? 6 : 16, borderTopRightRadius: 16, borderBottomRightRadius: 16, borderBottomLeftRadius: 6, backgroundColor: c.white }, shadow.card]}>
                   <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.navy }}>{m.content}</Text>
                   {(m.attachments ?? []).map((a, index) => (a.type === 'plan' ? <PlanCard key={index} plan={a.plan} s={s} /> : a.type === 'progress' ? <ProgressCard key={index} progress={a.progress} tr={tr} /> : QUIET_KINDS.includes(a.kind) ? null : <SavedChip key={index} kind={a.kind} text={a.text} tr={tr} />))}
                 </View>

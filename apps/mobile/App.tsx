@@ -5,8 +5,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreenNative from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-google-fonts/figtree';
-import { Fredoka_500Medium, Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
-import { AddChildChip, BackChip, CoachButton, Screen, TabBar, Toast, TopBar } from './src/components/ui';
+import { AddChildChip, BackChip, ChildChip, HelpPill, Screen, TabBar, Toast, TopBar } from './src/components/ui';
 import { SignInScreen, SplashScreen } from './src/screens/AuthScreens';
 import { CoachModal } from './src/screens/CoachScreen';
 import { GrowthScreen, PlanScreen } from './src/screens/PlanScreen';
@@ -30,32 +29,41 @@ function AppFrame({ s }: { s: RaiseSafe }) {
   }
 
   if (!s.token) {
-    return (<><SignInScreen s={s} /><StatusBar style={s.awaitingCode ? 'dark' : 'light'} /></>);
+    return (<><SignInScreen s={s} /><StatusBar style="dark" /></>);
   }
 
   if (s.wizardMode) {
-    return (<><WizardScreen s={s} /><Sheets s={s} /><StatusBar style="light" /></>);
+    return (<><WizardScreen s={s} /><Sheets s={s} /><StatusBar style="dark" /></>);
   }
 
   // One back pattern everywhere: a chip in the top bar that names where it goes.
   const planDetailOpen = s.tab === 'plan' && s.planView === 'plan' && !!s.planDetailKey && s.planHistory.some((entry) => entry.dateKey === s.planDetailKey);
-  const back = s.tab === 'profile' && s.youView === 'support'
+  const back = s.tab === 'study'
+    ? s.articleId
+      ? { label: tr('home.read'), onPress: () => s.setArticleId(null) }
+      : { label: tr('tab.today'), onPress: () => s.goTab('today') }
+    : s.tab === 'profile' && s.youView === 'support'
     ? { label: tr('profile.title'), onPress: () => s.setYouView('profile') }
     : s.tab === 'profile' && s.kidsDetailOpen
       ? { label: tr('profile.title'), onPress: s.closeKidsDetail }
       : planDetailOpen
         ? { label: tr('plan.list'), onPress: s.closePlanDetail }
         : null;
-  const left = back
-    ? <BackChip label={back.label} onPress={back.onPress} />
-    : s.children.length === 0
-      ? <AddChildChip onPress={() => s.openWizard('create')} />
-      : null;
+  // The bar says which screen this is. Inside a sub-view it shows a Back button that names where it goes instead.
+  const titles = { today: tr('tab.today'), plan: tr('tab.plan'), growth: tr('tab.growth'), study: tr('home.read'), profile: tr('tab.profile') } as const;
+  const showChild = !back && !!s.activeChild && s.children.length > 1 && s.tab !== 'profile';
+  const right = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {s.children.length === 0 && !back ? <AddChildChip onPress={() => s.openWizard('create')} /> : null}
+      {showChild ? <ChildChip name={s.activeChild!.name} onPress={() => s.setSheet('switch-child')} /> : null}
+      <HelpPill onPress={() => s.setSheet('urgent')} />
+    </View>
+  );
 
   return (
     <>
       <Screen edges={['left', 'right']}>
-        <TopBar left={left} right={<CoachButton onPress={s.openCoach} />} />
+        <TopBar left={back ? <BackChip label={back.label} onPress={back.onPress} /> : undefined} title={back ? undefined : titles[s.tab]} right={right} />
         <View style={{ flex: 1 }}>
           {s.tab === 'today' ? <TodayScreen s={s} /> : null}
           {s.tab === 'plan' ? <PlanScreen s={s} /> : null}
@@ -63,11 +71,11 @@ function AppFrame({ s }: { s: RaiseSafe }) {
           {s.tab === 'study' ? <StudyScreen s={s} /> : null}
           {s.tab === 'profile' ? <ProfileScreen s={s} /> : null}
         </View>
-        <TabBar tab={s.tab} onChange={s.goTab} />
+        <TabBar tab={s.tab} onChange={s.goTab} onCoach={s.openCoach} />
         <Toast message={s.toast} onDone={s.dismissToast} />
       </Screen>
       {s.coachOpen ? <CoachModal s={s} /> : <Sheets s={s} />}
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
     </>
   );
 }
@@ -75,7 +83,6 @@ function AppFrame({ s }: { s: RaiseSafe }) {
 function Root() {
   const [fontsLoaded, fontError] = useFonts({
     Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
-    Fredoka_500Medium, Fredoka_600SemiBold,
   });
   const s = useRaiseSafe();
 

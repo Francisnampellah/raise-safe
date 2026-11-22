@@ -29,7 +29,7 @@ export function Logo({ size = 48, tone = 'white' }: { size?: number; tone?: 'whi
 type Kind = 'primary' | 'navy' | 'white' | 'cream' | 'danger' | 'dangerSoft' | 'ghostRed' | 'ghostBlue' | 'disabled' | 'glass' | 'chip' | 'busy';
 
 const kindStyle: Record<Kind, { bg: string; fg: string; font: string; extra?: ViewStyle }> = {
-  primary: { bg: c.yellow, fg: c.navy, font: F.fig7 },
+  primary: { bg: c.blue, fg: c.white, font: F.fig7 },
   navy: { bg: c.navy, fg: c.white, font: F.fig7 },
   white: { bg: c.white, fg: c.navy, font: F.fig7, extra: shadow.pill },
   cream: { bg: c.chip, fg: c.navy, font: F.fig7 },
@@ -40,7 +40,7 @@ const kindStyle: Record<Kind, { bg: string; fg: string; font: string; extra?: Vi
   disabled: { bg: c.track, fg: c.disabledText, font: F.fig7 },
   glass: { bg: 'rgba(255,255,255,0.18)', fg: c.white, font: F.fig7 },
   chip: { bg: c.yellow, fg: c.navy, font: F.fig7 },
-  busy: { bg: c.yellowSoft, fg: '#4A3B00', font: F.fig7 },
+  busy: { bg: c.sky, fg: c.blueDark, font: F.fig7 },
 };
 
 export function PillButton({ label, onPress, kind = 'primary', height = 56, fontSize = 17, disabled, flex, style, align, px }: {
@@ -54,7 +54,7 @@ export function PillButton({ label, onPress, kind = 'primary', height = 56, font
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { height, borderRadius: 999, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px ?? 18, opacity: pressed ? 0.85 : 1 },
+        { height, borderRadius: 12, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px ?? 18, opacity: pressed ? 0.85 : 1 },
         k.extra,
         flex !== undefined && { flex },
         align && { alignSelf: align },
@@ -77,7 +77,7 @@ export function OptionPill({ label, selected, onPress, height = 44, fontSize = 1
       disabled={disabled}
       onPress={onPress}
       style={[
-        { height, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px },
+        { height, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px },
         selected ? { backgroundColor: c.navy } : outlined ? { backgroundColor: c.white, borderWidth: 1.5, borderColor: c.outline } : { backgroundColor: c.chip },
         flex !== undefined && { flex },
       ]}
@@ -103,19 +103,20 @@ export function HelpPill({ onPress }: { onPress: () => void }) {
   const tr = useT();
   const label = tr('common.helpNow');
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[s.topPill, { gap: 6, paddingHorizontal: 16 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[s.topPill, { gap: 6, paddingHorizontal: 12 }]}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.red }} />
       <Text style={{ fontFamily: F.fig7, fontSize: 14, color: c.red }}>{label}</Text>
     </Pressable>
   );
 }
 
+/** Says whose screen this is ("For Jojo") and opens the list to change it. Shown whenever there is more than one child. */
 export function ChildChip({ name, onPress }: { name: string; onPress: () => void }) {
   const tr = useT();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={tr('child.switch', { name })} onPress={onPress} style={[s.topPill, { gap: 8, paddingLeft: 4, paddingRight: 14 }]}>
-      <Avatar size={36} />
-      <Text style={{ fontFamily: F.fig7, fontSize: 15, color: c.navy }}>{name}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={tr('child.switch', { name })} onPress={onPress} style={[s.topPill, { gap: 6, paddingLeft: 6, paddingRight: 10 }]}>
+      <Avatar size={26} name={name} />
+      <Text numberOfLines={1} style={{ maxWidth: 110, fontFamily: F.fig7, fontSize: 14, color: c.navy }}>{tr('child.forName', { name })}</Text>
       <ChevronDown />
     </Pressable>
   );
@@ -157,14 +158,35 @@ export function CoachButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+export function TopBar({ left, title, right }: { left?: ReactNode; title?: string; right?: ReactNode }) {
   const { top } = useSafeAreaInsets();
-  // Blue band that runs up under the status bar.
+  // A plain white bar that runs up under the status bar. The title says which screen this is.
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: top + 12, paddingHorizontal: 20, paddingBottom: 14, backgroundColor: c.blue }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: top + 8, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: c.white, borderBottomWidth: 1, borderBottomColor: c.line }}>
       {left}
-      <View style={{ flex: 1 }} />
+      {title ? <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, fontFamily: F.fig7, fontSize: 19, color: c.navy }}>{title}</Text> : <View style={{ flex: 1 }} />}
       {right}
+    </View>
+  );
+}
+
+/* ---------- Headers that say what a screen is for ---------- */
+/** Every screen starts with a plain title and one sentence on what it is for. */
+export function ScreenHeader({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <View style={{ gap: 4, paddingTop: 20, paddingHorizontal: 20, paddingBottom: 12 }}>
+      <Text accessibilityRole="header" style={{ fontFamily: F.fig7, fontSize: 24, lineHeight: 30, color: c.navy }}>{title}</Text>
+      {sub ? <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.gray }}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/** A heading that groups several cards, with a line saying what they are. */
+export function SectionTitle({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <View style={{ gap: 2, paddingTop: 18, paddingHorizontal: 4 }}>
+      <Text accessibilityRole="header" style={{ fontFamily: F.fig7, fontSize: 13, letterSpacing: 0.8, textTransform: 'uppercase', color: c.blueDark }}>{title}</Text>
+      {sub ? <Text style={{ fontFamily: F.fig4, fontSize: 14, lineHeight: 20, color: c.gray }}>{sub}</Text> : null}
     </View>
   );
 }
@@ -172,12 +194,12 @@ export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode })
 /* ---------- Segmented control (Overview / Plan, Check-in / Progress) ---------- */
 export function SegTabs<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <View style={[{ flexDirection: 'row', gap: 4, marginTop: 12, marginHorizontal: 16, padding: 4, borderRadius: 999, backgroundColor: c.white }, shadow.card]}>
+    <View style={{ flexDirection: 'row', gap: 2, marginTop: 12, marginHorizontal: 16, padding: 3, borderRadius: 12, backgroundColor: c.chip }}>
       {options.map((o) => {
         const on = o.id === value;
         return (
-          <Pressable key={o.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.id)} style={{ flex: 1, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.navy : 'transparent' }}>
-            <Text style={{ fontFamily: on ? F.fig7 : F.fig6, fontSize: 15, color: on ? c.white : c.gray }}>{o.label}</Text>
+          <Pressable key={o.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.id)} style={[{ flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.white, ...shadow.pill } : null]}>
+            <Text style={{ fontFamily: on ? F.fig7 : F.fig6, fontSize: 15, color: on ? c.navy : c.gray }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -187,26 +209,40 @@ export function SegTabs<T extends string>({ options, value, onChange }: { option
 
 /* ---------- Bottom tab bar ---------- */
 // Coach is reached from the top bar, so it has no tab; none is highlighted while it is open.
-const tabs: { id: AppTab; key: 'tab.today' | 'tab.growth' | 'tab.plan' | 'tab.study' | 'tab.profile' }[] = [
+const tabs: { id: AppTab | 'coach'; key: 'tab.today' | 'tab.growth' | 'tab.plan' | 'tab.coach' | 'tab.profile' }[] = [
   { id: 'today', key: 'tab.today' },
   { id: 'plan', key: 'tab.plan' },
+  { id: 'coach', key: 'tab.coach' },
   { id: 'growth', key: 'tab.growth' },
-  { id: 'study', key: 'tab.study' },
   { id: 'profile', key: 'tab.profile' },
 ];
 
-export function TabBar({ tab, onChange }: { tab: AppTab; onChange: (t: AppTab) => void }) {
+export function TabBar({ tab, onChange, onCoach }: { tab: AppTab; onChange: (t: AppTab) => void; onCoach: () => void }) {
   const tr = useT();
   const { bottom } = useSafeAreaInsets();
   // Docked flush to the screen edges; the bar's own background fills the bottom safe area.
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 + bottom, backgroundColor: c.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.handle }}>
       {tabs.map((t) => {
-        const on = t.id === tab;
-        const color = on ? c.navy : c.gray;
+        const id = t.id;
+        if (id === 'coach') {
+          // The coach is the heart of the app, so it sits in the middle and stands out. It opens over the other tabs.
+          return (
+            <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={tr(t.key)} onPress={onCoach} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+              <View style={{ width: 48, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.blue }}>
+                <TabIcon name="coach" color={c.white} active />
+              </View>
+              <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.blue }}>{tr(t.key)}</Text>
+            </Pressable>
+          );
+        }
+        // Study and the other sub-screens belong to a tab above them, so the tab they came from stays highlighted.
+        const on = id === tab || (id === 'today' && tab === 'study');
+        const color = on ? c.blue : c.gray;
         return (
-          <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(t.id)} style={{ flex: 1, minHeight: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? c.yellow : 'transparent' }}>
-            <TabIcon name={t.id} color={color} active={on} />
+          <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(id)} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+            <View style={{ width: 24, height: 3, borderRadius: 2, backgroundColor: on ? c.yellow : 'transparent' }} />
+            <TabIcon name={id} color={color} active={on} />
             <Text style={{ fontFamily: on ? F.fig7 : F.fig6, fontSize: 12, color }}>{tr(t.key)}</Text>
           </Pressable>
         );
@@ -222,7 +258,7 @@ export function Sheet({ visible, onClose, children, label, alert }: { visible: b
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: c.overlay }}>
         <Pressable accessibilityLabel={tr('common.close')} accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View accessibilityLabel={label} accessibilityViewIsModal accessibilityRole={alert ? 'alert' : undefined} style={{ backgroundColor: c.cream, borderTopLeftRadius: 36, borderTopRightRadius: 36, paddingTop: 12, paddingBottom: 32, gap: 16 }}>
+        <View accessibilityLabel={label} accessibilityViewIsModal accessibilityRole={alert ? 'alert' : undefined} style={{ backgroundColor: c.cream, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 12, paddingBottom: 32, gap: 16 }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 999, backgroundColor: c.handle }} />
           {children}
         </View>
@@ -258,7 +294,7 @@ export function Toast({ message, onDone, bottom = 100 }: { message: string; onDo
 export function ErrorBanner({ title, message, onRetry }: { title: string; message?: string; onRetry?: () => void }) {
   const tr = useT();
   return (
-    <View accessibilityRole="alert" style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 24, backgroundColor: c.dangerBg }}>
+    <View accessibilityRole="alert" style={{ gap: 10, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 16, backgroundColor: c.dangerBg }}>
       <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.redText }}>
         <Text style={{ fontFamily: F.fig7 }}>{title}</Text>
         {message ? ` ${message}` : ''}
@@ -284,7 +320,7 @@ export function LoadingDots({ label }: { label?: string }) {
 
 export function SkeletonCard({ accent, short }: { accent: string; short: number }) {
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ gap: 10, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 26, backgroundColor: c.white }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ gap: 10, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }}>
       <View style={{ width: 90, height: 12, borderRadius: 999, backgroundColor: accent }} />
       <View style={{ height: 14, borderRadius: 999, backgroundColor: c.line }} />
       <View style={{ width: `${short}%`, height: 14, borderRadius: 999, backgroundColor: c.line }} />
@@ -313,7 +349,7 @@ export function Input({ style, invalid, multiline, rows, ...rest }: TextInputPro
       style={[
         {
           minHeight: multiline ? 44 + (rows ?? 2) * 22 : 56,
-          borderRadius: 18,
+          borderRadius: 12,
           borderWidth: invalid ? 2 : 1.5,
           borderColor: invalid ? c.red : c.outline,
           paddingHorizontal: 18,
@@ -333,7 +369,7 @@ export function Input({ style, invalid, multiline, rows, ...rest }: TextInputPro
 const dot = (color: string): ViewStyle => ({ width: 10, height: 10, borderRadius: 5, backgroundColor: color });
 
 const s = StyleSheet.create({
-  topPill: { flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 999, backgroundColor: c.white, ...shadow.pill },
+  topPill: { flexDirection: 'row', alignItems: 'center', height: 40, borderRadius: 12, backgroundColor: c.chip },
 });
 
 /**

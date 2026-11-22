@@ -1,5 +1,5 @@
-import { Linking, Text, View } from 'react-native';
-import { DeleteArt, HeartArt } from '../components/art';
+import { Linking, Pressable, Text, View } from 'react-native';
+import { Avatar, DeleteArt, HeartArt } from '../components/art';
 import { PillButton, Sheet } from '../components/ui';
 import { EMERGENCY_NUMBER, emergencyTelUrl } from '../lib/emergency';
 import { c, F } from '../theme';
@@ -24,6 +24,23 @@ export function Sheets({ s }: { s: RaiseSafe }) {
           {emergencyTelUrl ? <PillButton label={tr('urgent.call', { number: EMERGENCY_NUMBER })} kind="danger" onPress={() => void Linking.openURL(emergencyTelUrl)} /> : null}
           <PillButton label={tr('coach.talkHuman')} kind="white" fontSize={16} onPress={s.openSupport} />
           <PillButton label={tr('urgent.understand')} kind="ghostBlue" height={48} fontSize={16} onPress={() => { s.setSafetyMode(false); close(); }} />
+        </View>
+      </Sheet>
+
+      <Sheet visible={s.sheet === 'switch-child'} onClose={close} label={tr('switch.title')}>
+        <View style={{ gap: 12, paddingHorizontal: 24 }}>
+          <Text accessibilityRole="header" style={title}>{tr('switch.title')}</Text>
+          <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.body }}>{tr('switch.sub')}</Text>
+          {s.children.map((item) => {
+            const on = item.id === child?.id;
+            return (
+              <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => s.selectChild(item)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, borderRadius: 14, backgroundColor: on ? c.navy : c.white }}>
+                <Avatar size={40} name={item.name} />
+                <Text style={{ flex: 1, fontFamily: F.fig7, fontSize: 17, color: on ? c.white : c.navy }}>{item.name}</Text>
+                {on ? <Text style={{ fontFamily: F.fig7, fontSize: 18, color: c.yellow }}>✓</Text> : null}
+              </Pressable>
+            );
+          })}
         </View>
       </Sheet>
 

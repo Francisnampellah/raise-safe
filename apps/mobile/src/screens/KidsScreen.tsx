@@ -1,13 +1,13 @@
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Avatar, StarArt } from '../components/art';
-import { FieldLabel, KeyboardView, OptionPill, PillButton } from '../components/ui';
+import { Avatar } from '../components/art';
+import { FieldLabel, KeyboardView, OptionPill, PillButton, SectionTitle } from '../components/ui';
 import { c, F, shadow } from '../theme';
 import type { TranslationKey } from '../i18n';
 import type { RaiseSafe } from '../state/useRaiseSafe';
 import type { Child, ChildMemory } from '../lib/api';
 import { BehaviorsCard, StageCard } from './PlanScreen';
 
-const card = [{ borderRadius: 28, backgroundColor: c.white }, shadow.card];
+const card = [{ borderRadius: 16, backgroundColor: c.white }, shadow.card];
 
 const categories: { id: ChildMemory['category']; key: TranslationKey }[] = [
   { id: 'preference', key: 'category.preference' },
@@ -27,8 +27,7 @@ function Memories({ s }: { s: RaiseSafe }) {
   return (
     <View style={[...card, { gap: 14, padding: 20 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <StarArt size={40} />
-        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{tr('you.rememberAbout', { name: active.name })}</Text>
+        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: F.fig7, fontSize: 18, color: c.navy }}>{tr('you.rememberAbout', { name: active.name })}</Text>
       </View>
       <View accessibilityRole="radiogroup" accessibilityLabel={tr('you.category')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {categories.map((cat) => (
@@ -45,16 +44,16 @@ function Memories({ s }: { s: RaiseSafe }) {
         placeholderTextColor="#8A8478"
         textAlignVertical="top"
         value={s.memoryNote}
-        style={{ minHeight: 74, borderRadius: 20, borderWidth: 1.5, borderColor: c.outline, paddingHorizontal: 18, paddingVertical: 14, fontFamily: F.fig4, fontSize: 16, color: c.navy }}
+        style={{ minHeight: 74, borderRadius: 14, borderWidth: 1.5, borderColor: c.outline, paddingHorizontal: 18, paddingVertical: 14, fontFamily: F.fig4, fontSize: 16, color: c.navy }}
       />
       {s.memoryError ? <Text accessibilityRole="alert" style={{ fontFamily: F.fig6, fontSize: 14, color: c.red }}>{s.memoryError}</Text> : null}
       <PillButton label={s.memorySaving ? tr('common.saving') : tr('you.saveMemory')} kind={s.memorySaving ? 'busy' : 'primary'} disabled={s.memorySaving} height={52} fontSize={16} onPress={s.saveMemory} />
       <View style={{ gap: 8 }}>
         {s.memories.length === 0 ? <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.gray }}>{tr('you.noMemories')}</Text> : null}
         {s.memories.map((memory, index) => (
-          <View key={memory.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: index % 2 === 0 ? c.sky : c.butterSoft }}>
+          <View key={memory.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: c.chip }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontFamily: F.fig7, fontSize: 12, color: index % 2 === 0 ? c.blueDark : c.brown }}>{tr(categoryKey(memory.category))}</Text>
+              <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.blueDark }}>{tr(categoryKey(memory.category))}</Text>
               <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 21, color: c.navy }}>{memory.note}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={tr('you.deleteMemory', { note: memory.note })} onPress={() => s.removeMemory(memory.id, memory.note)} style={{ height: 44, paddingHorizontal: 10, justifyContent: 'center' }}>
@@ -84,9 +83,9 @@ export function ChildDetail({ s }: { s: RaiseSafe }) {
     <KeyboardView>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 8, paddingHorizontal: 16, paddingBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 4, paddingHorizontal: 8 }}>
-          <Avatar size={64} />
+          <Avatar size={56} name={child.name} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 30, lineHeight: 34, color: c.navy }}>{child.name}</Text>
+            <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 26, lineHeight: 32, color: c.navy }}>{child.name}</Text>
             <Text style={{ fontFamily: F.fig4, fontSize: 15, color: c.gray }}>{child.goals || child.challenges ? tr('you.ready') : tr('you.addGoalPersonalize')}</Text>
           </View>
         </View>
@@ -100,7 +99,7 @@ export function ChildDetail({ s }: { s: RaiseSafe }) {
           ))}
         </View>
 
-        <Text style={{ paddingHorizontal: 8, paddingTop: 4, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('kids.development')}</Text>
+        <SectionTitle title={tr('kids.development')} />
         {hasStage || hasBehaviors ? (
           <>
             <StageCard s={s} />
@@ -127,7 +126,7 @@ function ChildCard({ s, child, focused }: { s: RaiseSafe; child: Child; focused:
   const tr = s.tr;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={child.name} onPress={() => s.openKidsDetail(child)} style={[...card, { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }]}>
-      <Avatar size={52} />
+      <Avatar size={44} name={child.name} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontFamily: F.fig7, fontSize: 17, color: c.navy }}>{child.name}{child.age !== null ? `, ${child.age}` : ''}</Text>
         <Text style={{ fontFamily: F.fig4, fontSize: 13, color: c.blueDark }}>{child.goals || child.challenges ? tr('you.ready') : tr('you.addGoalPersonalize')}</Text>
@@ -143,13 +142,9 @@ export function FamilySection({ s }: { s: RaiseSafe }) {
   const tr = s.tr;
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 2, paddingHorizontal: 8 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: F.fre6, fontSize: 22, color: c.navy }}>{tr('family.title')}</Text>
-        <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.gray }}>{tr(s.children.length === 1 ? 'family.countOne' : 'family.countMany', { n: s.children.length })}</Text>
-      </View>
+      <SectionTitle title={tr('family.title')} sub={tr(s.children.length === 1 ? 'family.countOne' : 'family.countMany', { n: s.children.length })} />
       {s.children.length === 0 ? (
         <View style={[...card, { alignItems: 'center', gap: 12, padding: 20 }]}>
-          <Avatar size={96} />
           <Text style={{ fontFamily: F.fig4, fontSize: 15, lineHeight: 22, color: c.gray, textAlign: 'center' }}>{tr('you.noChildren')}</Text>
           <PillButton label={tr('common.addChild')} align="stretch" style={{ alignSelf: 'stretch' }} onPress={() => s.openWizard('create')} />
         </View>
