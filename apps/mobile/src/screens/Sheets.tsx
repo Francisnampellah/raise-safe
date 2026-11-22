@@ -1,5 +1,5 @@
 import { Linking, Pressable, Text, View } from 'react-native';
-import { Avatar, DeleteArt, HeartArt } from '../components/art';
+import { Avatar, IconBadge } from '../components/art';
 import { PillButton, Sheet } from '../components/ui';
 import { EMERGENCY_NUMBER, emergencyTelUrl } from '../lib/emergency';
 import { c, F } from '../theme';
@@ -17,7 +17,7 @@ export function Sheets({ s }: { s: RaiseSafe }) {
     <>
       <Sheet visible={s.sheet === 'urgent'} onClose={close} label={tr('urgent.label')} alert>
         <View style={{ gap: 16, paddingHorizontal: 24 }}>
-          <HeartArt />
+          <IconBadge kind="help" />
           <Text accessibilityRole="header" style={{ ...title, fontSize: 28 }}>{tr('urgent.title')}</Text>
           <Text style={{ fontFamily: F.fig7, fontSize: 18, lineHeight: 25.2, color: c.red }}>{tr('urgent.callNow')}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.body }}>{tr('urgent.body')}</Text>
@@ -46,7 +46,7 @@ export function Sheets({ s }: { s: RaiseSafe }) {
 
       <Sheet visible={s.sheet === 'delete-child' || isAccount} onClose={s.deleting ? () => undefined : close} label={tr(isAccount ? 'delete.labelAccount' : 'delete.labelProfile')} alert>
         <View style={{ gap: 16, paddingHorizontal: 24 }}>
-          <DeleteArt />
+          <IconBadge kind="delete" />
           <Text accessibilityRole="header" style={title}>{isAccount ? tr('delete.accountTitle') : tr('delete.childTitle', { name: child?.name ?? 'this' })}</Text>
           <Text style={{ fontFamily: F.fig4, fontSize: 16, lineHeight: 24, color: c.body }}>
             {isAccount ? tr('delete.accountBody') : tr('delete.childBody')}

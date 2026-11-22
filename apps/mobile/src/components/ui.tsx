@@ -222,14 +222,16 @@ export function TabBar({ tab, onChange, onCoach }: { tab: AppTab; onChange: (t: 
   const { bottom } = useSafeAreaInsets();
   // Docked flush to the screen edges; the bar's own background fills the bottom safe area.
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 + bottom, backgroundColor: c.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.handle }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 12, paddingBottom: 8 + bottom }}>
+      {/* The bar itself starts below the top of the row so the Coach button can rise above it and stay tappable. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 22, backgroundColor: c.white, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.handle }} />
       {tabs.map((t) => {
         const id = t.id;
         if (id === 'coach') {
-          // The coach is the heart of the app, so it sits in the middle and stands out. It opens over the other tabs.
+          // The coach is the heart of the app: a raised, round button that sits above the bar, unlike the flat tabs beside it.
           return (
-            <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={tr(t.key)} onPress={onCoach} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              <View style={{ width: 48, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.blue }}>
+            <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={tr(t.key)} onPress={onCoach} style={{ flex: 1, height: 82, alignItems: 'center', justifyContent: 'flex-end', gap: 3, paddingBottom: 4 }}>
+              <View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: c.blue, borderWidth: 4, borderColor: c.white, elevation: 8, shadowColor: c.navy, shadowOpacity: 0.28, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } }}>
                 <TabIcon name="coach" color={c.white} active />
               </View>
               <Text style={{ fontFamily: F.fig7, fontSize: 12, color: c.blue }}>{tr(t.key)}</Text>
@@ -240,7 +242,7 @@ export function TabBar({ tab, onChange, onCoach }: { tab: AppTab; onChange: (t: 
         const on = id === tab || (id === 'today' && tab === 'study');
         const color = on ? c.blue : c.gray;
         return (
-          <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(id)} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+          <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(id)} style={{ flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
             <View style={{ width: 24, height: 3, borderRadius: 2, backgroundColor: on ? c.yellow : 'transparent' }} />
             <TabIcon name={id} color={color} active={on} />
             <Text style={{ fontFamily: on ? F.fig7 : F.fig6, fontSize: 12, color }}>{tr(t.key)}</Text>

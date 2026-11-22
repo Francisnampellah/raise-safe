@@ -528,12 +528,6 @@ function Progress({ s }: { s: RaiseSafe }) {
     };
   });
   const anyRecent = buckets.some((bucket) => bucket.activities + bucket.checkIns + bucket.memories > 0);
-  const tiles = [
-    { n: p.activityUpdates, label: tr('reflect.tileActivities'), bg: c.butter },
-    { n: p.helpfulActivities, label: tr('reflect.tileHelpful'), bg: c.sky },
-    { n: p.weeklyCheckIns, label: tr('reflect.tileCheckins'), bg: c.white },
-    { n: p.savedMemories, label: tr('reflect.tileMemories'), bg: c.white },
-  ];
 
   return (
     <ScrollView contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 16 }}>
@@ -550,14 +544,6 @@ function Progress({ s }: { s: RaiseSafe }) {
           <WeeklyChart weeks={buckets} />
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {tiles.map((tile) => (
-          <View key={tile.label} style={[{ width: '48.4%', gap: 4, padding: 16, borderRadius: 16, backgroundColor: tile.bg }, tile.bg === c.white && shadow.card]}>
-            <Text style={{ fontFamily: F.fre6, fontSize: 32, color: c.navy }}>{tile.n}</Text>
-            <Text style={{ fontFamily: F.fig4, fontSize: 14, color: c.navy }}>{tile.label}</Text>
-          </View>
-        ))}
-      </View>
       <View style={[{ gap: 4, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 16, backgroundColor: c.white }, shadow.card]}>
         <Text style={{ paddingBottom: 6, fontFamily: F.fre6, fontSize: 20, color: c.navy }}>{tr('reflect.weekByWeek')}</Text>
         {weeks.map((w) => (

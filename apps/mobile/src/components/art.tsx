@@ -36,24 +36,15 @@ export function ProgressRing({ done }: { done: number }) {
   );
 }
 
-export function HeartArt() {
+/** Small rounded-square badge holding a line icon, for sheet headers. */
+export function IconBadge({ kind }: { kind: 'help' | 'delete' }) {
+  const help = kind === 'help';
   return (
-    <Svg width={84} height={72} viewBox="0 0 84 72">
-      <Path d="M42 66S6 46 6 22A16 16 0 0 1 42 12a16 16 0 0 1 36 10c0 24-36 44-36 44z" fill="#FDD9D9" />
-      <Path d="M42 24v22M31 35h22" stroke={c.red} strokeWidth="7" strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-export function DeleteArt() {
-  return (
-    <Svg width={96} height={80} viewBox="0 0 96 80">
-      <Circle cx="40" cy="44" r="34" fill={c.yellow} />
-      <Circle cx="30" cy="40" r="3.4" fill={c.navy} />
-      <Circle cx="50" cy="40" r="3.4" fill={c.navy} />
-      <Path d="M31 56c5-4 13-4 18 0" fill="none" stroke={c.navy} strokeWidth="3.2" strokeLinecap="round" />
-      <Path d="M80 10c4 6 8 10 8 15a8 8 0 0 1-16 0c0-5 4-9 8-15z" fill={c.hill} />
-    </Svg>
+    <View style={{ width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: help ? '#FDE8E8' : c.chip }}>
+      {help
+        ? icon(<Path d="M12 5v14M5 12h14" />, 26, c.red, 2.8)
+        : icon(<Path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" />, 26, c.navy, 2)}
+    </View>
   );
 }
 
